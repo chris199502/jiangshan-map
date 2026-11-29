@@ -394,6 +394,8 @@ h2 {
   top: calc(100% + 6px);
   right: 12px;
   width: 268px;
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
   background: rgba(251, 248, 241, 0.98);
   border: 1px solid rgba(181, 69, 47, 0.32);
   border-radius: 12px;

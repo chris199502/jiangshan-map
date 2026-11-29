@@ -14,14 +14,56 @@
           ? document.getElementById('atlas-app-script')
           : null)
       : null;
-  // Fork UI themes styled in css/fork_theme.css; the first is the default, matching index.html's head script.
-  const FORK_THEMES = [
-    { key: 'ink', zh: '宣纸水墨', en: 'Ink Wash' },
-    { key: 'lacquer', zh: '朱漆金笺', en: 'Lacquer & Gold' },
-    { key: 'qinglv', zh: '青绿山水', en: 'Blue-Green Landscape' },
-    { key: 'modern', zh: '现代简约', en: 'Modern' },
+  // Fork display preferences styled in css/fork_theme.css. Each one is stored as `jiangshan.<key>` and set as
+  // html[data-<key>]; `def` is the default, matching index.html's head script.
+  const FORK_PREFS = [
+    {
+      key: 'theme',
+      def: 'ink',
+      zh: '界面风格',
+      en: 'Theme',
+      options: [
+        { key: 'ink', zh: '宣纸水墨', en: 'Ink Wash' },
+        { key: 'lacquer', zh: '朱漆金笺', en: 'Lacquer & Gold' },
+        { key: 'qinglv', zh: '青绿山水', en: 'Blue-Green Landscape' },
+        { key: 'modern', zh: '现代简约', en: 'Modern' },
+      ],
+    },
+    {
+      key: 'font',
+      def: 'auto',
+      zh: '字体',
+      en: 'Font',
+      options: [
+        { key: 'auto', zh: '随主题', en: 'Theme' },
+        { key: 'song', zh: '宋体', en: 'Serif' },
+        { key: 'hei', zh: '黑体', en: 'Sans' },
+        { key: 'kai', zh: '楷体', en: 'Kai' },
+      ],
+    },
+    {
+      key: 'weight',
+      def: 'regular',
+      zh: '字重',
+      en: 'Weight',
+      options: [
+        { key: 'regular', zh: '常规', en: 'Regular' },
+        { key: 'bold', zh: '加粗', en: 'Bold' },
+      ],
+    },
+    {
+      key: 'size',
+      def: 'm',
+      zh: '字号',
+      en: 'Text size',
+      options: [
+        { key: 's', zh: '小', en: 'S' },
+        { key: 'm', zh: '标准', en: 'M' },
+        { key: 'l', zh: '大', en: 'L' },
+        { key: 'xl', zh: '特大', en: 'XL' },
+      ],
+    },
   ];
-  const THEME_STORAGE_KEY = 'jiangshan.theme';
   const RING_BBOX_WEAK = new WeakMap();
   const SHAPE_BBOX_WEAK = new WeakMap();
   const SHAPE_SIG_WEAK = new WeakMap();
@@ -402,7 +444,7 @@
         this._parseLangParam(new URLSearchParams(location.search).get('lang')) ||
         this._readStoredLocale() ||
         this.defaultLocale;
-      this._initTheme();
+      this._initPrefs();
       this.year = this.dynasties[0].focusYear;
       this.dynastyIdx = 0;
       this.activeSnapKey = null;
@@ -2005,68 +2047,87 @@
       } catch (_) {}
     }
 
-    _initTheme() {
-      let stored = null;
+    _initPrefs() {
+      this.prefs = {};
+      for (const pref of FORK_PREFS) {
+        let stored = null;
+        try {
+          stored = localStorage.getItem(`jiangshan.${pref.key}`);
+        } catch (_) {}
+        this._applyPref(pref.key, stored);
+      }
+    }
+
+    _applyPref(key, value) {
+      const pref = FORK_PREFS.find((p) => p.key === key);
+      this.prefs[key] = pref.options.some((o) => o.key === value) ? value : pref.def;
+      document.documentElement.dataset[key] = this.prefs[key];
+      this._syncPrefsPicker();
+    }
+
+    setPref(key, value) {
+      this._applyPref(key, value);
       try {
-        stored = localStorage.getItem(THEME_STORAGE_KEY);
-      } catch (_) {}
-      this._applyTheme(stored);
-    }
-
-    _applyTheme(key) {
-      this.theme = FORK_THEMES.some((t) => t.key === key) ? key : FORK_THEMES[0].key;
-      document.documentElement.dataset.theme = this.theme;
-      this._syncThemePicker();
-    }
-
-    setTheme(key) {
-      this._applyTheme(key);
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, this.theme);
+        localStorage.setItem(`jiangshan.${key}`, this.prefs[key]);
       } catch (_) {}
     }
 
-    _renderThemePicker(popover) {
+    _renderPrefsPicker(popover) {
       const make = (tag, cls, attrs = {}) => {
         const node = document.createElement(tag);
         node.className = cls;
         for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
         return node;
       };
-      const group = make('div', 'theme-pop-group', { role: 'group', 'aria-labelledby': 'lbl-more-theme' });
-      this._themeHeading = make('div', 'more-pop-heading', { id: 'lbl-more-theme', 'aria-hidden': 'true' });
-      group.appendChild(this._themeHeading);
-      this._themeItems = FORK_THEMES.map(({ key }) => {
-        const btn = make('button', 'locale-pop-item theme-pop-item', { type: 'button', role: 'menuitemradio' });
-        const name = make('span', 'locale-pop-name');
-        const check = make('span', 'locale-pop-check', { 'aria-hidden': 'true' });
-        check.textContent = '✓';
-        btn.appendChild(make('span', 'theme-pop-swatch', { 'data-swatch': key, 'aria-hidden': 'true' }));
-        btn.appendChild(name);
-        btn.appendChild(check);
-        // Stay open so the visitor can compare themes; the popover's own click handler would close it.
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.setTheme(key);
-        });
-        group.appendChild(btn);
-        return { key, btn, name };
-      });
       popover.appendChild(make('div', 'more-pop-divider', { role: 'separator' }));
-      popover.appendChild(group);
-      this._syncThemePicker();
+      this._prefGroups = FORK_PREFS.map((pref) => {
+        // Themes get a list with swatches; the typography choices are compact segmented rows.
+        const isList = pref.key === 'theme';
+        const group = make('div', `pref-pop-group pref-pop-${pref.key}`, { role: 'group', 'aria-labelledby': `lbl-more-${pref.key}` });
+        const heading = make('div', 'more-pop-heading', { id: `lbl-more-${pref.key}`, 'aria-hidden': 'true' });
+        const row = isList ? group : make('div', 'pref-pop-row');
+        group.appendChild(heading);
+        if (!isList) group.appendChild(row);
+        const items = pref.options.map(({ key }) => {
+          const btn = make('button', isList ? 'locale-pop-item pref-pop-item' : 'pref-pop-seg', {
+            type: 'button',
+            role: 'menuitemradio',
+            [`data-${pref.key}`]: key,
+          });
+          const name = make('span', 'locale-pop-name');
+          if (isList) btn.appendChild(make('span', 'theme-pop-swatch', { 'data-swatch': key, 'aria-hidden': 'true' }));
+          btn.appendChild(name);
+          if (isList) {
+            const check = make('span', 'locale-pop-check', { 'aria-hidden': 'true' });
+            check.textContent = '✓';
+            btn.appendChild(check);
+          }
+          // Stay open so the visitor can compare choices; the popover's own click handler would close it.
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.setPref(pref.key, key);
+          });
+          row.appendChild(btn);
+          return { key, btn, name };
+        });
+        popover.appendChild(group);
+        return { pref, heading, items };
+      });
+      this._syncPrefsPicker();
     }
 
-    _syncThemePicker() {
-      if (!this._themeItems) return;
+    _syncPrefsPicker() {
+      if (!this._prefGroups) return;
       const en = this.locale === 'en';
-      this._themeHeading.textContent = en ? 'Theme' : this._zh('界面风格');
-      for (const { key, btn, name } of this._themeItems) {
-        const theme = FORK_THEMES.find((t) => t.key === key);
-        const active = key === this.theme;
-        name.textContent = en ? theme.en : this._zh(theme.zh);
-        btn.classList.toggle('is-selected', active);
-        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      const label = (o) => (en ? o.en : this._zh(o.zh));
+      for (const { pref, heading, items } of this._prefGroups) {
+        heading.textContent = label(pref);
+        for (const { key, btn, name } of items) {
+          const active = key === this.prefs[pref.key];
+          name.textContent = label(pref.options.find((o) => o.key === key));
+          btn.classList.toggle('is-selected', active);
+          btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        }
       }
     }
 
@@ -2485,7 +2546,7 @@
       setMoreCopy('sub-more-contact', 'Public notes · Report errata', '访客留言 · 史料勘误反馈');
       setMoreCopy('lbl-more-updates', 'Updates', '更新公告');
       setMoreCopy('sub-more-updates', 'What changed with each upstream sync', '每次同步上游后的新变化');
-      this._syncThemePicker();
+      this._syncPrefsPicker();
       if (typeof this._updateFeedbackUi === 'function') this._updateFeedbackUi();
       this._updateMusicUi();
       this._updateAutoplayUi();
@@ -11237,7 +11298,7 @@
         morePopover.addEventListener('click', () => {
           this._closeMorePopover();
         });
-        this._renderThemePicker(morePopover);
+        this._renderPrefsPicker(morePopover);
         const contactLink = this._id('lnk-more-contact');
         if (contactLink) {
           contactLink.addEventListener('click', (e) => {
@@ -12469,7 +12530,7 @@
   HistoricalAtlasController._svgIcons = SVG_ICONS;
   HistoricalAtlasController._projectorClass = MercatorProjector;
   HistoricalAtlasController._eraDynastyPrefixes = ERA_DYNASTY_PREFIXES;
-  HistoricalAtlasController._forkThemes = FORK_THEMES;
+  HistoricalAtlasController._forkPrefs = FORK_PREFS;
 
   window.MercatorProjector = MercatorProjector;
   window.HistoricalAtlasController = HistoricalAtlasController;

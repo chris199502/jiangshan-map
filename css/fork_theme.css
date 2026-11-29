@@ -1,15 +1,60 @@
 /*
- * Fork-only UI themes (see docs/FORK_MAINTENANCE.md, 界面风格).
- * Keys come from FORK_THEMES in js/app.js; the index.html head script sets html[data-theme] before paint.
- * Every theme rule is scoped to html[data-theme="<key>"]; only the theme picker chrome below is shared.
- * scripts/validate_themes.cjs enforces both.
+ * Fork-only display preferences (see docs/FORK_MAINTENANCE.md, 界面风格).
+ * Keys come from FORK_PREFS in js/app.js; the index.html head script sets html[data-theme|font|weight|size]
+ * before paint. Every rule is scoped to one html[data-<pref>="<option>"]; only the picker chrome below is
+ * shared. scripts/validate_themes.cjs enforces both.
  */
 
-/* ── Theme picker in #more-popover ───────────────────── */
-.theme-pop-group {
+/* ── Preference picker in #more-popover ──────────────── */
+.pref-pop-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.pref-pop-row {
+  display: flex;
+  gap: 4px;
+  padding: 0 6px 4px;
+}
+.pref-pop-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pref-pop-seg:hover {
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+}
+.pref-pop-seg.is-selected {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: #fffaf0;
+}
+.pref-pop-seg:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 1px;
+}
+/* Each choice previews itself */
+.pref-pop-seg[data-font="song"] {
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+}
+.pref-pop-seg[data-font="hei"] {
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+.pref-pop-seg[data-font="kai"] {
+  font-family: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'AR PL UKai CN', 'Noto Serif SC', serif;
+}
+.pref-pop-seg[data-weight="bold"] {
+  font-weight: 700;
 }
 .more-pop-heading {
   padding: 4px 10px 2px;
@@ -17,11 +62,11 @@
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
-.theme-pop-item {
+.pref-pop-item {
   justify-content: flex-start;
   gap: 9px;
 }
-.theme-pop-item .locale-pop-name {
+.pref-pop-item .locale-pop-name {
   flex: 1;
 }
 .theme-pop-swatch {
@@ -1110,4 +1155,47 @@ html[data-theme="modern"] .feedback-dialog {
 }
 html[data-theme="modern"] .fb-close-btn {
   border-radius: 999px;
+}
+
+/* ═══ Typography preferences · font, weight, size ═════════ */
+/* After the themes so a chosen font beats a theme's own stacks; calligraphic titles keep theirs. */
+html[data-font="song"] {
+  --serif-stack: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --sans-stack: var(--serif-stack);
+}
+html[data-font="hei"] {
+  --sans-stack: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --serif-stack: var(--sans-stack);
+}
+html[data-font="kai"] {
+  --serif-stack: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'AR PL UKai CN', 'Noto Serif SC', serif;
+  --sans-stack: var(--serif-stack);
+}
+/* A hairline text stroke thickens every glyph without changing its width, so no layout moves.
+   The map keeps its tuned label halos. */
+html[data-weight="bold"] body {
+  -webkit-text-stroke: 0.35px currentColor;
+}
+html[data-weight="bold"] #atlas-svg {
+  -webkit-text-stroke: 0;
+}
+/* Text size scales the reading blocks only (chronicle, updates, dialogs); toolbars and the timeline keep
+   their audited geometry. zoom reflows the block inside its unchanged column. */
+html[data-size="s"] #dynasty-summary,
+html[data-size="s"] #polity-extra,
+html[data-size="s"] .milestone-section,
+html[data-size="s"] .fb-body {
+  zoom: 0.9;
+}
+html[data-size="l"] #dynasty-summary,
+html[data-size="l"] #polity-extra,
+html[data-size="l"] .milestone-section,
+html[data-size="l"] .fb-body {
+  zoom: 1.15;
+}
+html[data-size="xl"] #dynasty-summary,
+html[data-size="xl"] #polity-extra,
+html[data-size="xl"] .milestone-section,
+html[data-size="xl"] .fb-body {
+  zoom: 1.3;
 }

@@ -60,12 +60,13 @@
 ## 界面风格
 
 - 本站提供四套界面：宣纸水墨（`ink`，默认）、朱漆金笺（`lacquer`）、青绿山水（`qinglv`）和现代简约（`modern`）。入口在 `#more-popover` 底部的“界面风格”组，桌面和手机通用。只改颜色、边框、阴影、圆角和装饰，不改文字、数据、疆域配色或布局尺寸；按钮用圆润造型（胶囊或圆角），不用直角。上游的朱红浅底色由各主题的 `--tint-*` 变量重新着色。
+- 同一菜单还提供字体（随主题、宋体、黑体、楷体）、字重（常规、加粗）和字号（小、标准、大、特大）。四项偏好都登记在 `js/app.js` 的 `FORK_PREFS`，各自存为 `localStorage` 的 `jiangshan.<key>`，并写到 `html[data-<key>]`；`def` 是默认值，`index.html` 头部脚本的默认值须与之一致。加粗用细描边实现，不改字宽，地图标注不受影响。字号只缩放正文区块（史志、更新公告、对话框），工具栏和时间轴尺寸不变。楷体依赖系统字体，没有楷体的设备会退回宋体。
+- 存储不可用或值无效时回落到默认，不报错。`index.html` 开头的内联脚本在首帧前设置四个 `data-*`，启动后 `_initPrefs()` 再校验一次。
+- `css/fork_theme.css` 紧跟 `css/style.css` 加载，`?v=` 由 `scripts/sync_version.js` 维护。每条规则都写在某个 `html[data-<key>="<选项>"]` 下，只有菜单本身的样式（`.pref-pop-*`、`.theme-pop-*`、`.more-pop-heading`）不限定作用域。字体、字重、字号的默认值不写规则；字体规则放在主题之后，以便覆盖主题自带的字体栈。
 - 主题规则覆盖上游带状态的控件时，必须写明状态（如 `.era-chip:not(.is-active)`），否则选择器优先级会盖掉上游的激活、播放、自定义倍速样式。
-- 唯一来源是 `js/app.js` 顶部的 `FORK_THEMES`，第一项为默认。选项由它渲染，选择写入 `localStorage` 的 `jiangshan.theme`；存储不可用或值无效时回落到默认，不报错。`index.html` 开头的内联脚本在首帧前设置 `html[data-theme]`，其中的默认值必须等于 `FORK_THEMES[0].key`；启动后 `_initTheme()` 再校验一次。
-- `css/fork_theme.css` 紧跟 `css/style.css` 加载，`?v=` 由 `scripts/sync_version.js` 维护。每套主题的规则都写在 `html[data-theme="<key>"]` 下，只有选项本身的样式（`.theme-pop-*`、`.more-pop-heading`）不限定主题。没有 `data-theme` 时页面与上游一致。
-- 新增主题：在 `FORK_THEMES` 末尾加一项 `{ key, zh, en }`，在 `css/fork_theme.css` 加 `html[data-theme="<key>"]` 变量块和对应规则，以及 `.theme-pop-swatch[data-swatch="<key>"]` 色块。改默认主题时同时改 `FORK_THEMES` 的顺序和 `index.html` 内联脚本的默认值。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_themes.cjs`。
-- `scripts/validate_themes.cjs` 检查内联脚本与启动的默认、存储读写、无效值回落、选择后更新 `data-theme` 与 `aria-checked`、简繁英文案，并静态检查 CSS 中没有越出主题作用域的规则。
-- 合并上游时，`css/fork_theme.css` 和 `scripts/validate_themes.cjs` 只属于本仓库，不要用上游覆盖或删除；保留 `index.html` 的内联脚本与样式链接、`js/app.js` 中的主题代码以及 `sync_version.js` 里的 `css/fork_theme.css`。上游改了被主题覆盖的选择器（如 `#nav-bar`、`#scrubber-dock`、`.feedback-dialog`）时，用浏览器检查四套主题在 1440px、390px、320px 下的效果。`audit_layout.js` 以默认主题运行。
+- 新增主题：在 `FORK_PREFS` 的 `theme.options` 加一项 `{ key, zh, en }`，在 `css/fork_theme.css` 加 `html[data-theme="<key>"]` 变量块（含 `--tint-*`）和对应规则，以及 `.theme-pop-swatch[data-swatch="<key>"]` 色块。改默认值时同时改 `def` 和 `index.html` 内联脚本。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_themes.cjs`。
+- `scripts/validate_themes.cjs` 检查内联脚本与启动的默认值、存储读写、无效值回落、选择后更新 `data-*` 与 `aria-checked`、简繁英文案，并静态检查 CSS 的作用域、未登记的选项、没有规则的选项，以及上述状态写法。
+- 合并上游时，`css/fork_theme.css` 和 `scripts/validate_themes.cjs` 只属于本仓库，不要用上游覆盖或删除；保留 `index.html` 的内联脚本与样式链接、`js/app.js` 中的偏好代码以及 `sync_version.js` 里的 `css/fork_theme.css`。上游改了被主题覆盖的选择器（如 `#nav-bar`、`#scrubber-dock`、`.feedback-dialog`）时，用浏览器检查四套主题在 1440px、390px、320px 下的效果。`audit_layout.js` 以默认设置运行。
 
 ## 手动同步上游
 
