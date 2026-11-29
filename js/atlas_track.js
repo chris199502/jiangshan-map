@@ -13,13 +13,27 @@
 
   const ENDPOINT = 'https://stats.deanchen.me/e';
   const HOSTS = ['deanchen.me', 'www.deanchen.me'];
-  const FLUSH_INTERVAL_MS = 60000;
+  const FLUSH_INTERVAL_MS = 600000;
   const MAX_EVENTS_PER_BEACON = 60;
   const NAME_RE = /^[a-z0-9_.:-]{1,48}$/i;
   const CLICK_SELECTOR =
     'button, a[id], input[id], [role="button"], [data-track], #milestone-list li, #genealogy-timeline li';
+  const APP_ROOT_SELECTOR = '#atlas-shell, #quiz-poster-modal, #feedback-modal';
   // These buttons reopen the chronicle the reader just came from; that is not a new open.
   const RETURN_BUTTONS = ['act-return-person', 'act-return-story'];
+  // Close/clear noise and buttons already captured by a corresponding `feat` hook.
+  const IGNORED_BTNS = new Set([
+    'c.ep-close',
+    'act-close-genealogy',
+    'act-close-challenge',
+    'act-clear-search',
+    'act-poster-close',
+    'act-feedback-close',
+    'c.sg-close',
+    'c.band-cell',
+    'act-challenge',
+    'c.tt-trace-btn',
+  ]);
 
   function slug(s) {
     return String(s || '')
@@ -62,6 +76,11 @@
     return !app.embed && v && v.end - v.start < 0.999 ? 'zoomed' : '';
   }
 
+  function dynastyState(app) {
+    const d = app.dynasties && app.dynasties[app.dynastyIdx];
+    return d && d.key ? d.key : '';
+  }
+
   // Each hook wraps one controller method. The app re-invokes most of them on its own
   // (after a lazy bundle loads, on every year change while a card is open, on re-render),
   // so a call is not a use. `state` returns '' while the view is closed and a stable key
@@ -73,6 +92,14 @@
     { method: 'openGenealogyAt', state: traceState, name: () => 'place_card' },
     { method: 'openPolity', state: polityState, name: polityName },
     { method: '_setScrubberView', state: timelineState, name: () => 'timeline_zoom' },
+    {
+      method: '_revealScrubberYear',
+      state: dynastyState,
+      name: (app) => slug('dyn:' + dynastyState(app)),
+      skip: (app) => Boolean(app.playing || app.isScrubbing || app._scrubberPointerDown || app.challenge),
+      seedInitial: true,
+      oncePerSession: true,
+    },
     {
       method: '_finishChallenge',
       state: (app) => (app.challenge && app.challenge.finished ? 'done' : ''),
@@ -142,15 +169,16 @@
       'click',
       (e) => {
         const el = e.target && e.target.closest ? e.target.closest(CLICK_SELECTOR) : null;
-        if (!el) return;
+        if (!el || typeof el.closest !== 'function' || !el.closest(APP_ROOT_SELECTOR)) return;
         const name = controlName(el);
-        bump('btn', name);
         if (RETURN_BUTTONS.indexOf(name) >= 0) {
           returning = true;
           setTimeout(() => {
             returning = false;
           }, 0);
         }
+        if (IGNORED_BTNS.has(name)) return;
+        bump('btn', name);
       },
       true
     );
@@ -165,12 +193,17 @@
         } catch (_) {}
         const result = orig.apply(this, args);
         try {
+          if (hook.skip && hook.skip(app)) return result;
           if (!hook.state) {
             bump('feat', hook.name(app, args));
           } else {
             const after = hook.state(app);
             if (after && after !== hook.last) {
               hook.last = after;
+              if (hook.oncePerSession) {
+                if (hook.seen.has(after)) return result;
+                hook.seen.add(after);
+              }
               if (!(hook.skipOnReturn && returning)) bump('feat', hook.name(app, args));
             }
           }
@@ -187,6 +220,12 @@
       for (const hook of FEATURE_HOOKS) {
         try {
           const { method } = hook;
+          if (hook.oncePerSession) hook.seen = new Set();
+          if (hook.seedInitial && hook.state) {
+            try {
+              hook.last = hook.state(app) || '';
+            } catch (_) {}
+          }
           const wrapped = new WeakMap();
           let own = Object.prototype.hasOwnProperty.call(app, method) ? app[method] : undefined;
           // An accessor rather than a one-time wrap: the quiz methods are added to the
