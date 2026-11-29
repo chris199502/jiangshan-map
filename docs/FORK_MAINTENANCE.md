@@ -114,7 +114,17 @@ git push origin main
 2. 将上游的新逻辑与上表中的定制合并。不要整文件选 `ours` / `theirs`；不要使用 `reset --hard upstream/main`、强制推送或用上游完整覆盖 fork。
 3. 若上游重构或移动了控制器，将 `formatYearsAgo()` 和第二行更新迁移到新的年份显示入口。若气泡改名或组件化，保留两行布局及全部跳转场景；同步更新测试与本文的位置说明。
 4. 若 `index.html` 的冲突只有资源版本哈希，先保留有效 HTML 标签和新增第二行，再运行 `node scripts/sync_version.js` 生成最终哈希。不要手猜哈希，确保所有冲突标记都已解决后再运行验证。
+   `.gitattributes` 为 `index.html` 配置了 `sync-version` 合并驱动（`git config merge.sync-version.driver`）。上游改动脚本标签结构时，该驱动可能断言失败并打印 Node 堆栈，`index.html` 会处于未正确合并的状态。这时不要直接采用该文件，改为手工三方合并：
+   ```sh
+   git show :1:index.html > /tmp/base.html
+   git show :3:index.html > /tmp/theirs.html
+   git show :2:index.html > index.html
+   git merge-file -L HEAD -L base -L upstream/main index.html /tmp/base.html /tmp/theirs.html
+   ```
+   然后逐个解决冲突：脚本标签和哈希以上游为准，`#bubble-years-ago`、`#grp-user-location`、定位按钮和 `#mobile-peek-distance` 等 fork 元素保留，最后运行 `node scripts/sync_version.js`。
 5. 若 CSS 或上游布局测试冲突，根据最终布局调整断言；保留原有测试的其他检查。不要删除检查来掩盖功能回归。公元前跨纪元必须扣除不存在的 0 年。
+   上游的单元测试会在没有浏览器 DOM 的 Node 环境里调用 `_syncScrubberUi()` 等方法。fork 代码访问 `document`、`window.matchMedia` 前要先判断是否存在（参考 `_syncTimelineWindow()`），不要为通过测试而修改上游测试。
+   `data/atlas/perf_baseline.json` 是 `scripts/perf_budget.js` 生成的体积基线。冲突时先采用上游版本，再运行 `node scripts/perf_budget.js`。fork 的首屏脚本超出 `maxSyncScriptsGzipBytes` 时，先检查是否误把懒加载脚本改成了同步加载；确认只是 fork 功能增加了体积，再运行 `node scripts/perf_budget.js --update` 并在提交说明中写明原因。上游 v1.5.0 合并后 fork 首屏脚本为 364,856 B，已用 `node scripts/perf_budget.js --update --allow-increase` 把上限设为 375,096 B（脚本默认的 10 KB 余量）。注意 `--update` 不带 `--allow-increase` 时只会下调上限。
 6. 执行上面的两个测试命令和资源同步。用浏览器检查 1440px 桌面，以及 390px、320px 手机宽度，确认第二行可见、不被轴线遮挡、没有新增横向溢出；检查简/繁/英文，以及前 221、前 1、公元 1、1415 和当前年份，检查拖动、播放、事件及人物跳转。
 7. 所有校验通过后再提交、推送。若无法正确判断冲突，保留冲突现场并说明具体文件与未决问题；如需撤销本次尚未提交的合并，使用 `git merge --abort`，不要覆盖已有 DIY 提交。
 
