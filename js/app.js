@@ -4794,6 +4794,7 @@
       am.siteIdx = siteIdx;
       am.anchorCoord = anc.coord;
       am.anchors = anchors;
+      this._syncMobilePeekDistance();
       this.grpMilestones.querySelectorAll('.milestone-pin').forEach((n) => {
         const sameM = Number(n.dataset.idx) === am.idx;
         n.classList.toggle('is-anchor-pin', sameM && Number(n.dataset.siteIdx) === siteIdx);
@@ -5016,6 +5017,7 @@
         pane.classList.remove('has-mobile-peek');
         pillsEl.innerHTML = '';
         textEl.textContent = '';
+        this._syncMobilePeekDistance();
         this._updateMobileChronicleBtn(this.dynasties[this.dynastyIdx]);
         return;
       }
@@ -5033,8 +5035,21 @@
         this._applyZhHantDom(pillsEl);
         this._applyZhHantDom(textEl);
       }
+      this._syncMobilePeekDistance();
       pane.classList.add('has-mobile-peek');
       this._updateMobileChronicleBtn(dynasty);
+    }
+
+    // Phones hide the event balloon, so the peek bar carries the same distance line.
+    _syncMobilePeekDistance() {
+      const el = this._id('mobile-peek-distance');
+      if (!el) return;
+      const am = this.activeMilestone;
+      const coord = am && (am.anchorCoord || (am.milestone && am.milestone.coord));
+      const text = coord ? this.formatDistanceFromUser(coord) : '';
+      if (el.textContent === text) return;
+      el.textContent = text;
+      el.classList.toggle('is-hidden', !text);
     }
 
     // Box of the event city's name, in the same coordinates as the balloon. The event
@@ -5092,6 +5107,7 @@
           this._measureMilestoneBalloonSize();
         }
       }
+      this._syncMobilePeekDistance();
       const [sx, sy] = this.projector.toScreen(anchorCoord[0], anchorCoord[1]);
       const rect =
         viewportRect ||

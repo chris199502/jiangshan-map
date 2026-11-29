@@ -42,7 +42,8 @@
 - 经纬度只留在当前页面内存，不写入分享链接或浏览器存储。授权拒绝、超时、定位不可用以及超出地图覆盖范围时显示提示，保留原视图。
 - 用户在等待定位时发生搜索、点选或拖动，返回的结果只更新蓝点，不抢回镜头。
 - 蓝点与事件菱形在同一地点时（100 米内，兼容事件坐标三位小数的舍入），隐藏该菱形的外观，保留点击区域和事迹；不重合时两种标记均保留。事件浮签显示当前所选事件地点距用户的直线距离，多地点事件随所选地点更新。未授权定位时不显示距离。
-- 涉及文件：`index.html`、`css/style.css`、`js/app.js`；回归命令：`node scripts/validate_user_location.cjs`。同步上游时须保留此功能及 CI 检查。
+- 桌面端距离在 `#milestone-balloon` 的 `.ep-distance` 行，由 `openMilestoneBalloon()` 生成、`_positionMilestoneBalloon()` 刷新。上游 v1.5.0 起 900px 及以下隐藏事件浮签、改用底部栏显示事件，因此手机端距离显示在底部栏事件文字下方的 `#mobile-peek-distance`，由 `_syncMobilePeekDistance()` 更新（打开/关闭事件、切换地点、开关定位时调用）。上游再改浮签或底部栏时，须把两处距离迁移到新的显示入口。
+- 涉及文件：`index.html`、`css/style.css`、`js/app.js`、`scripts/validate_user_location.cjs`；回归命令：`node scripts/validate_user_location.cjs`。同步上游时须保留此功能及 CI 检查。
 
 ## 手动同步上游
 

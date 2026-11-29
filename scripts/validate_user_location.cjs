@@ -34,7 +34,7 @@ function fixture() {
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8'), sandbox);
   const ctrl = Object.create(sandbox.window.HistoricalAtlasController.prototype);
-  const elements = Object.fromEntries(['act-user-location', 'user-location-status', 'viewport-frame'].map(id => [id, new Element()]));
+  const elements = Object.fromEntries(['act-user-location', 'user-location-status', 'viewport-frame', 'mobile-peek-distance'].map(id => [id, new Element()]));
   Object.assign(ctrl, {
     locale: 'zh', camera: { x: 0, y: 0, w: 1000, h: 700 },
     projector: new sandbox.window.MercatorProjector(1000, 700, { west: 66, east: 142, south: 14, north: 55 }),
@@ -233,4 +233,26 @@ for (const kind of ['unsupported', 'insecure']) {
   ctrl.locale = 'en';
   assert.equal(ctrl.formatDistanceFromUser([118, 33]), 'About 111 km from you (straight line)');
 }
-console.log('User-location checks passed (centering, separate events, distances, interaction priority, errors and bounds).');
+{
+  // Phones hide the event balloon, so the peek bar shows the selected site's distance.
+  const { ctrl, elements } = fixture();
+  const el = elements['mobile-peek-distance'];
+  const anchors = [{ coord: [118, 33] }, { coord: [118, 32.0005] }];
+  ctrl.activeMilestone = { milestone: { coord: [118, 33] }, anchorCoord: [118, 33], anchors, idx: 0 };
+  ctrl._syncMobilePeekDistance();
+  assert.ok(el.classList.contains('is-hidden'), 'No peek distance without device location');
+  ctrl.userLocation = [118, 32];
+  ctrl._syncMobilePeekDistance();
+  assert.equal(el.textContent, '距你约 111 公里（直线）');
+  assert.ok(!el.classList.contains('is-hidden'));
+  ctrl._selectMilestoneAnchor(1, anchors);
+  assert.equal(el.textContent, '距你约 56 米（直线）', 'Choosing another site updates the peek distance');
+  ctrl.userLocation = null;
+  ctrl._syncMobilePeekDistance();
+  assert.ok(el.classList.contains('is-hidden') && el.textContent === '', 'Turning off location clears the peek distance');
+  ctrl.userLocation = [118, 32];
+  ctrl.activeMilestone = null;
+  ctrl._syncMobilePeekDistance();
+  assert.equal(el.textContent, '', 'Closing the event clears the peek distance');
+}
+console.log('User-location checks passed (centering, separate events, distances, phone peek distance, interaction priority, errors and bounds).');

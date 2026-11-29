@@ -2778,7 +2778,8 @@ html[lang="en"] #gesture-guide {
 }
 
 .mobile-peek-pills,
-.mobile-peek-text {
+.mobile-peek-text,
+.mobile-peek-distance {
   display: none;
 }
 
@@ -5606,7 +5607,19 @@ html[lang="en"] #act-toggle-pane .tp-label {
     cursor: pointer;
   }
 
+  #workspace-body:not(.is-mobile-chronicle-open) #chronicle-pane.has-mobile-peek .mobile-peek-distance:not(.is-hidden) {
+    display: block;
+    padding: 0 8px 0 10.5px;
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   #workspace-body.is-mobile-chronicle-open #chronicle-pane .mobile-peek-pills,
+  #workspace-body.is-mobile-chronicle-open #chronicle-pane .mobile-peek-distance,
   #workspace-body.is-mobile-chronicle-open #chronicle-pane .mobile-peek-text {
     display: none;
   }
