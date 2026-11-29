@@ -9,6 +9,7 @@
 
   const SEEN_KEY = 'jiangshan.updates.seen';
   const UPSTREAM_URL = 'https://github.com/DeanChensj/jiangshan-map';
+  const MAINTAINER_EMAIL = 'john3dawn@gmail.com';
 
   // Newest first. id = fork merge date; commit = short sha of the upstream commit merged.
   const UPDATE_NOTES = [
@@ -219,6 +220,10 @@
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       foot.appendChild(link);
+      const contact = el('a', 'fb-foot-link');
+      contact.id = 'lnk-updates-contact';
+      contact.href = `mailto:${MAINTAINER_EMAIL}`;
+      foot.appendChild(contact);
       dialog.appendChild(foot);
 
       modal.appendChild(dialog);
@@ -241,6 +246,8 @@
       if (closeBtn) closeBtn.setAttribute('aria-label', t('Close', '关闭'));
       const link = this._id('lnk-updates-upstream');
       if (link) link.textContent = t('Upstream project: DeanChensj/jiangshan-map', '上游项目：DeanChensj/jiangshan-map');
+      const contact = this._id('lnk-updates-contact');
+      if (contact) contact.textContent = t(`Maintained by John · ${MAINTAINER_EMAIL}`, `本站维护：John · ${MAINTAINER_EMAIL}`);
 
       const list = this._id('upd-timeline');
       if (!list) return;

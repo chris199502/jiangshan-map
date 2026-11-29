@@ -7494,6 +7494,11 @@ html[lang="en"] .mp-lore-lbl {
   width: min(560px, 100%);
 }
 
+.updates-dialog .fb-foot {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
 .upd-timeline {
   list-style: none;
   margin: 0;

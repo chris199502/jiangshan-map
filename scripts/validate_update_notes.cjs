@@ -177,6 +177,17 @@ const storage = memoryStorage();
   assert.equal(f.entries()[0].children[1].children[0].textContent, NOTES[0].items[0].en, 'English locale shows en text');
 }
 
+// The footer credits the upstream author and gives the fork maintainer's contact.
+{
+  const f = fixture({ storage: memoryStorage() });
+  f.ctrl.openUpdateNotes();
+  const upstream = f.ctrl._id('lnk-updates-upstream');
+  const contact = f.ctrl._id('lnk-updates-contact');
+  assert.equal(upstream.href, 'https://github.com/DeanChensj/jiangshan-map', 'Footer links the upstream project');
+  assert.equal(contact.href, 'mailto:john3dawn@gmail.com', 'Footer gives the maintainer email');
+  assert.ok(contact.textContent.includes('John') && contact.textContent.includes('john3dawn@gmail.com'));
+}
+
 // Embeds and shared deep links skip without marking seen.
 for (const opts of [{ embed: true }, { search: '?year=1082' }, { navUrl: 'https://example.test/?event=taiping', search: '?event=taiping' }]) {
   const s = memoryStorage();
