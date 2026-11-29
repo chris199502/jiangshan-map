@@ -430,6 +430,11 @@ h2 {
   transition: background 0.15s ease, color 0.15s ease;
 }
 
+/* Fork: the guestbook/errata entry posts to the upstream author's service, so it stays hidden. */
+.more-pop-link[hidden] {
+  display: none;
+}
+
 .more-pop-link:hover {
   background: rgba(181, 69, 47, 0.09);
   color: var(--vermilion);

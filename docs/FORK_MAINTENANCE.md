@@ -34,6 +34,10 @@
 
 通过现有 Caddy 直接部署见 [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md)。合并上游时须保留 `deploy/Caddyfile`、`deploy/caddy-mount.yaml`、公开路径白名单和该部署文档。站点由共享 Caddy 容器直接提供静态文件，已移除独立 Nginx 容器及原 `compose.yaml`、`deploy/nginx.conf`；不要在同步上游时恢复旧部署。仅更新网页资源时无需重建或重载 Caddy，不覆盖服务器其他站点配置。
 
+## 隐藏留言与勘误
+
+上游 v1.5.0 新增的“留言与勘误”会把访客内容提交到上游作者的 `https://feedback.deanchen.me`，备用链接也是上游作者的邮箱。本站不使用该服务，因此在 `index.html` 的 `#lnk-more-contact` 上加了 `hidden` 属性，`css/style.css` 用 `.more-pop-link[hidden]` 保证隐藏生效。`js/atlas_feedback.js` 只在点击该入口时懒加载，入口隐藏后不会发出请求。保留上游脚本以减少合并冲突；同步上游时须保留 `hidden`，并检查上游是否新增了其他反馈入口（例如事件浮签里的勘误按钮）。
+
 ## 我的位置
 
 - 右下角白色圆角箭头按钮按需请求浏览器定位，定位成功后跳转到当前位置并显示独立蓝点；不自动请求权限或持续跟随。
