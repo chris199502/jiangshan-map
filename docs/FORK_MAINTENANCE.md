@@ -55,7 +55,7 @@
 - 每台设备在出现新条目后自动弹出一次：展示时把最新条目的 `id` 写入 `localStorage` 的 `jiangshan.updates.seen`，刷新不再重复。嵌入页（`html.is-embed`）和带查询参数的分享链接不自动弹出，也不标记已读，下次普通访问再显示。存储不可用时不报错，仍可手动打开。
 - 内容只在 `js/atlas_updates.js` 的 `UPDATE_NOTES` 里维护，新的在前。条目格式：`{ id: 'YYYY-MM-DD', upstream: 'v1.5.0', commit: '<合并进来的上游提交短哈希>', items: [{ zh, en }] }`。`id` 为本站合并日期，`items` 写 4 至 7 条面向访客的中英文要点，不写提交哈希、PR 编号和内部改动，不提本站隐藏的留言与勘误。
 - 涉及文件：`js/atlas_updates.js`（启动空闲后懒加载）、`js/app.js`（`_ensureUpdates()`、入口与 Esc 关闭、文案）、`index.html`、`css/style.css`（`.updates-btn`、`.upd-*`，弹窗外框沿用 `.feedback-modal`）、`scripts/sync_version.js`（`data-v-updates`）、`scripts/validate_update_notes.cjs`。上游测试里原 `#act-github-star`、`#lnk-more-github` 的断言已改为新 id。
-- **每次合并上游都要在 `UPDATE_NOTES` 顶部新增一条。** 合并后运行 `node scripts/validate_update_notes.cjs --draft` 列出本次带进来的上游提交，据此撰写；把 `commit` 设为本次合并的上游提交。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_update_notes.cjs`。在完整 Git 历史中，若最新的 “Merge upstream ...” 合并缺少对应条目，该检查会失败；CI 为浅克隆，只跑行为检查并打印跳过提示。
+- **每次合并上游都要在 `UPDATE_NOTES` 顶部新增一条。** 合并后运行 `node scripts/validate_update_notes.cjs --draft` 列出本次带进来的上游提交，据此撰写；把 `commit` 设为本次合并的上游提交。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_update_notes.cjs`。在完整 Git 历史中，若最新的 “Merge upstream ...” 合并缺少对应条目，该检查会失败；CI 的 checkout 设置了 `fetch-depth: 0` 拉取完整历史，因此 CI 也会执行这项检查；历史不完整时只跑行为检查并打印跳过提示。
 
 ## 手动同步上游
 
