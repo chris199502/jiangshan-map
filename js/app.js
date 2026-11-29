@@ -16,9 +16,10 @@
       : null;
   // Fork UI themes styled in css/fork_theme.css; the first is the default, matching index.html's head script.
   const FORK_THEMES = [
-    { key: 'lacquer', zh: '朱漆金笺', en: 'Lacquer & Gold' },
     { key: 'ink', zh: '宣纸水墨', en: 'Ink Wash' },
+    { key: 'lacquer', zh: '朱漆金笺', en: 'Lacquer & Gold' },
     { key: 'qinglv', zh: '青绿山水', en: 'Blue-Green Landscape' },
+    { key: 'modern', zh: '现代简约', en: 'Modern' },
   ];
   const THEME_STORAGE_KEY = 'jiangshan.theme';
   const RING_BBOX_WEAK = new WeakMap();

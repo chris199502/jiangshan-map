@@ -103,6 +103,7 @@ const themes = JSON.parse(JSON.stringify(loadApp(memoryStorage()).themes || null
 assert.ok(Array.isArray(themes) && themes.length >= 2, 'FORK_THEMES lists the available themes');
 const keys = themes.map((t) => t.key);
 const DEFAULT = keys[0];
+assert.equal(DEFAULT, 'ink', '宣纸水墨 is the default theme');
 assert.equal(new Set(keys).size, keys.length, 'Theme keys are unique');
 for (const t of themes) {
   assert.match(t.key, /^[a-z][a-z0-9-]*$/, `Theme key ${t.key} is a plain CSS-safe word`);
@@ -213,6 +214,17 @@ for (const sel of selectors) {
     scoped.set(m[1], scoped.get(m[1]) + 1);
   } else {
     assert.match(sel, PICKER_CHROME, `css/fork_theme.css rule leaks outside a theme scope: ${sel}`);
+  }
+}
+// A theme rule on a stateful control outranks upstream's state rule (.era-chip.is-active etc.), so it
+// must name the state, either styling it or excluding it with :not(), or the state disappears.
+const STATEFUL = { 'era-chip': 'is-active', 'round-btn': 'is-playing', 'play-speed-btn': 'is-custom-speed' };
+for (const sel of selectors) {
+  for (const [cls, state] of Object.entries(STATEFUL)) {
+    const last = sel.split(/[ >~+]/).pop();
+    if (new RegExp(`\\.${cls}(?![\\w-])`).test(last)) {
+      assert.ok(last.includes(`.${state}`), `${sel} hides .${cls}.${state}; add :not(.${state}) or style the state`);
+    }
   }
 }
 for (const key of keys) {
