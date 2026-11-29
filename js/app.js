@@ -14,6 +14,13 @@
           ? document.getElementById('atlas-app-script')
           : null)
       : null;
+  // Fork UI themes styled in css/fork_theme.css; the first is the default, matching index.html's head script.
+  const FORK_THEMES = [
+    { key: 'lacquer', zh: '朱漆金笺', en: 'Lacquer & Gold' },
+    { key: 'ink', zh: '宣纸水墨', en: 'Ink Wash' },
+    { key: 'qinglv', zh: '青绿山水', en: 'Blue-Green Landscape' },
+  ];
+  const THEME_STORAGE_KEY = 'jiangshan.theme';
   const RING_BBOX_WEAK = new WeakMap();
   const SHAPE_BBOX_WEAK = new WeakMap();
   const SHAPE_SIG_WEAK = new WeakMap();
@@ -394,6 +401,7 @@
         this._parseLangParam(new URLSearchParams(location.search).get('lang')) ||
         this._readStoredLocale() ||
         this.defaultLocale;
+      this._initTheme();
       this.year = this.dynasties[0].focusYear;
       this.dynastyIdx = 0;
       this.activeSnapKey = null;
@@ -1994,6 +2002,71 @@
       } catch (_) {}
     }
 
+    _initTheme() {
+      let stored = null;
+      try {
+        stored = localStorage.getItem(THEME_STORAGE_KEY);
+      } catch (_) {}
+      this._applyTheme(stored);
+    }
+
+    _applyTheme(key) {
+      this.theme = FORK_THEMES.some((t) => t.key === key) ? key : FORK_THEMES[0].key;
+      document.documentElement.dataset.theme = this.theme;
+      this._syncThemePicker();
+    }
+
+    setTheme(key) {
+      this._applyTheme(key);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, this.theme);
+      } catch (_) {}
+    }
+
+    _renderThemePicker(popover) {
+      const make = (tag, cls, attrs = {}) => {
+        const node = document.createElement(tag);
+        node.className = cls;
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        return node;
+      };
+      const group = make('div', 'theme-pop-group', { role: 'group', 'aria-labelledby': 'lbl-more-theme' });
+      this._themeHeading = make('div', 'more-pop-heading', { id: 'lbl-more-theme', 'aria-hidden': 'true' });
+      group.appendChild(this._themeHeading);
+      this._themeItems = FORK_THEMES.map(({ key }) => {
+        const btn = make('button', 'locale-pop-item theme-pop-item', { type: 'button', role: 'menuitemradio' });
+        const name = make('span', 'locale-pop-name');
+        const check = make('span', 'locale-pop-check', { 'aria-hidden': 'true' });
+        check.textContent = '✓';
+        btn.appendChild(make('span', 'theme-pop-swatch', { 'data-swatch': key, 'aria-hidden': 'true' }));
+        btn.appendChild(name);
+        btn.appendChild(check);
+        // Stay open so the visitor can compare themes; the popover's own click handler would close it.
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.setTheme(key);
+        });
+        group.appendChild(btn);
+        return { key, btn, name };
+      });
+      popover.appendChild(make('div', 'more-pop-divider', { role: 'separator' }));
+      popover.appendChild(group);
+      this._syncThemePicker();
+    }
+
+    _syncThemePicker() {
+      if (!this._themeItems) return;
+      const en = this.locale === 'en';
+      this._themeHeading.textContent = en ? 'Theme' : this._zh('界面风格');
+      for (const { key, btn, name } of this._themeItems) {
+        const theme = FORK_THEMES.find((t) => t.key === key);
+        const active = key === this.theme;
+        name.textContent = en ? theme.en : this._zh(theme.zh);
+        btn.classList.toggle('is-selected', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      }
+    }
+
     _effectiveRenderedLocale() {
       if (this.locale === 'en' && !this._hasEnDict()) {
         return 'en-pending';
@@ -2409,6 +2482,7 @@
       setMoreCopy('sub-more-contact', 'Public notes · Report errata', '访客留言 · 史料勘误反馈');
       setMoreCopy('lbl-more-updates', 'Updates', '更新公告');
       setMoreCopy('sub-more-updates', 'What changed with each upstream sync', '每次同步上游后的新变化');
+      this._syncThemePicker();
       if (typeof this._updateFeedbackUi === 'function') this._updateFeedbackUi();
       this._updateMusicUi();
       this._updateAutoplayUi();
@@ -11126,6 +11200,7 @@
         morePopover.addEventListener('click', () => {
           this._closeMorePopover();
         });
+        this._renderThemePicker(morePopover);
         const contactLink = this._id('lnk-more-contact');
         if (contactLink) {
           contactLink.addEventListener('click', (e) => {
@@ -12355,6 +12430,7 @@
   HistoricalAtlasController._svgIcons = SVG_ICONS;
   HistoricalAtlasController._projectorClass = MercatorProjector;
   HistoricalAtlasController._eraDynastyPrefixes = ERA_DYNASTY_PREFIXES;
+  HistoricalAtlasController._forkThemes = FORK_THEMES;
 
   window.MercatorProjector = MercatorProjector;
   window.HistoricalAtlasController = HistoricalAtlasController;

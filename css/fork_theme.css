@@ -1,0 +1,934 @@
+/*
+ * Fork-only UI themes (see docs/FORK_MAINTENANCE.md, 界面风格).
+ * Keys come from FORK_THEMES in js/app.js; the index.html head script sets html[data-theme] before paint.
+ * Every theme rule is scoped to html[data-theme="<key>"]; only the theme picker chrome below is shared.
+ * scripts/validate_themes.cjs enforces both.
+ */
+
+/* ── Theme picker in #more-popover ───────────────────── */
+.theme-pop-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.more-pop-heading {
+  padding: 4px 10px 2px;
+  font-size: 10.8px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+.theme-pop-item {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.theme-pop-item .locale-pop-name {
+  flex: 1;
+}
+.theme-pop-swatch {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.theme-pop-swatch[data-swatch="lacquer"] {
+  background: linear-gradient(135deg, #7d1c12 0 55%, #c9a24a 55%);
+}
+.theme-pop-swatch[data-swatch="ink"] {
+  background: linear-gradient(135deg, #1f1c19 0 45%, #f4eddd 45%);
+}
+.theme-pop-swatch[data-swatch="qinglv"] {
+  background: linear-gradient(135deg, #1f5b88, #2f7d66 55%, #c49a5a);
+}
+
+/* ═══ 朱漆金笺 · lacquer & gold leaf ══════════════════════ */
+html[data-theme="lacquer"] {
+  --bg-parchment: #f4ecd8;
+  --text-main: #231a14;
+  --text-secondary: #4e3f33;
+  --text-muted: #77685a;
+  --vermilion: #9e2a1c;
+  --amber-gold: #b8892c;
+  --hairline: rgba(122, 78, 30, 0.28);
+  --card-shadow: 0 10px 28px rgba(60, 18, 8, 0.22), 0 1px 2px rgba(60, 18, 8, 0.12);
+  --corner-radius: 6px;
+  --lq-red: #7d1c12;
+  --lq-red-deep: #5a110a;
+  --lq-gold: #c9a24a;
+  --lq-gold-soft: #e3c983;
+  --lq-paper: #fbf4e2;
+  --lq-paper-2: #f3e7c9;
+  --lq-cream: #f7ebcf;
+  --lq-chip: rgba(251, 244, 226, 0.1);
+  --lq-chip-edge: rgba(227, 201, 131, 0.55);
+  /* 回纹 meander strip, gold on transparent, 16x8 tile */
+  --lq-meander: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8' viewBox='0 0 16 8'%3E%3Cpath d='M0 7.5h7.5V.5h-6v5h3.5V3' fill='none' stroke='%23c9a24a' stroke-width='1'/%3E%3Cpath d='M8 7.5h7.5V.5h-6v5H13V3' fill='none' stroke='%23c9a24a' stroke-width='1'/%3E%3C/svg%3E");
+}
+html[data-theme="lacquer"] body {
+  background: var(--bg-parchment);
+  color: var(--text-main);
+}
+
+/* Header band: lacquer with a gold meander underline */
+html[data-theme="lacquer"] #nav-bar {
+  background: linear-gradient(180deg, #8a2216 0%, var(--lq-red) 55%, var(--lq-red-deep) 100%);
+  border-bottom: 0;
+  box-shadow: 0 2px 0 var(--lq-gold), 0 3px 0 var(--lq-red-deep);
+  backdrop-filter: none;
+  color: var(--lq-paper);
+}
+html[data-theme="lacquer"] #nav-bar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -11px;
+  height: 8px;
+  background: var(--lq-meander) repeat-x left center;
+  opacity: 0.75;
+  pointer-events: none;
+}
+html[data-theme="lacquer"] .brand-group .seal-mark {
+  color: var(--lq-gold-soft);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+html[data-theme="lacquer"] .brand-group .subtitle-mark {
+  color: #ecd9b0;
+}
+html[data-theme="lacquer"] .toolbar-divider {
+  background: rgba(227, 201, 131, 0.45);
+}
+
+/* John's seal: gold 朱文 square beside the logo */
+html[data-theme="lacquer"] .brand-group .home-link::after {
+  content: '约翰';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-left: 5px;
+  font-family: var(--calligraphy-stack);
+  font-size: 9px;
+  line-height: 1;
+  writing-mode: vertical-rl;
+  letter-spacing: -1px;
+  color: var(--lq-red);
+  background: var(--lq-gold-soft);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--lq-red), inset 0 0 0 2px var(--lq-gold-soft), inset 0 0 0 2.5px rgba(125, 28, 18, 0.6);
+  transform: rotate(-4deg);
+}
+
+/* Toolbar buttons: gold-edged lacquer chips; open or pressed ones fill with gold */
+html[data-theme="lacquer"] .action-btn {
+  border-radius: 4px;
+}
+html[data-theme="lacquer"] #nav-bar .action-btn.subtle,
+html[data-theme="lacquer"] #nav-bar .music-pill-group {
+  background: var(--lq-chip);
+  color: var(--lq-cream);
+  border-color: var(--lq-chip-edge);
+  border-radius: 4px;
+}
+html[data-theme="lacquer"] #nav-bar .music-pill-group .action-btn.subtle {
+  border: none;
+  background: transparent;
+}
+html[data-theme="lacquer"] #nav-bar .action-btn.subtle:hover {
+  background: rgba(251, 244, 226, 0.2);
+}
+html[data-theme="lacquer"] #nav-bar .action-btn.subtle[aria-pressed="true"],
+html[data-theme="lacquer"] #nav-bar .action-btn.subtle[aria-expanded="true"],
+html[data-theme="lacquer"] #nav-bar .music-pill-group .music-btn.is-active {
+  background: var(--lq-gold-soft) !important;
+  color: var(--lq-red-deep) !important;
+  border-color: var(--lq-gold) !important;
+}
+html[data-theme="lacquer"] .action-btn.accent {
+  background: var(--lq-red);
+  color: var(--lq-paper);
+  border-color: var(--lq-gold);
+}
+
+/* Popovers, legend and balloon: cream 笺 in a gold frame */
+html[data-theme="lacquer"] .more-popover,
+html[data-theme="lacquer"] .layers-popover,
+html[data-theme="lacquer"] .locale-popover {
+  background: var(--lq-paper);
+  border: 1px solid var(--lq-gold);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 3px var(--lq-paper), inset 0 0 0 4px rgba(158, 42, 28, 0.35), 0 12px 30px rgba(60, 18, 8, 0.28);
+  color: var(--text-main);
+}
+html[data-theme="lacquer"] #milestone-balloon {
+  background: rgba(251, 244, 226, 0.97);
+  border: 1px solid var(--lq-gold);
+  border-top: 3px solid var(--lq-red);
+  border-radius: 3px;
+}
+html[data-theme="lacquer"] #map-key {
+  background: rgba(251, 244, 226, 0.95);
+  border: 1px solid var(--lq-gold);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px rgba(251, 244, 226, 0.95), inset 0 0 0 3px rgba(158, 42, 28, 0.25), var(--card-shadow);
+}
+html[data-theme="lacquer"] .canvas-reset-btn,
+html[data-theme="lacquer"] .user-location-btn,
+html[data-theme="lacquer"] #map-search-box {
+  border-color: var(--lq-gold) !important;
+  border-radius: 4px;
+}
+html[data-theme="lacquer"] #map-search-box {
+  background: rgba(251, 244, 226, 0.96);
+}
+
+/* Chronicle pane: 笺纸 with a red-gold edge rule */
+html[data-theme="lacquer"] #chronicle-pane {
+  background:
+    linear-gradient(90deg, var(--lq-gold) 0 1px, transparent 1px 4px, rgba(158, 42, 28, 0.5) 4px 5px, transparent 5px) left top / 6px 100% no-repeat,
+    linear-gradient(180deg, var(--lq-paper), var(--lq-paper-2));
+}
+html[data-theme="lacquer"] .dynasty-title-row {
+  border-bottom: 2px solid var(--lq-red);
+  box-shadow: 0 3px 0 -1px var(--lq-paper), 0 4px 0 -1px var(--lq-gold);
+}
+html[data-theme="lacquer"] #dynasty-title {
+  color: var(--lq-red);
+}
+html[data-theme="lacquer"] #milestone-list li {
+  background: rgba(255, 250, 236, 0.85);
+  border: 1px solid rgba(184, 137, 44, 0.45);
+  border-radius: 3px;
+}
+html[data-theme="lacquer"] #milestone-list li.is-current {
+  border-color: var(--lq-red);
+  box-shadow: inset 3px 0 0 var(--lq-red);
+  background: #fff8e6;
+}
+html[data-theme="lacquer"] .disclaimer-box {
+  border-color: var(--hairline);
+  border-radius: 3px;
+}
+
+/* Timeline: lacquer dock with a mirrored gold meander */
+html[data-theme="lacquer"] #scrubber-dock {
+  --scrubber-surface: linear-gradient(180deg, var(--lq-red) 0%, var(--lq-red-deep) 100%);
+  position: relative;
+  border-top: 0;
+  box-shadow: 0 -2px 0 var(--lq-gold), 0 -3px 0 var(--lq-red-deep);
+  backdrop-filter: none;
+  color: var(--lq-paper);
+}
+html[data-theme="lacquer"] #scrubber-dock::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 8px;
+  background: var(--lq-meander) repeat-x left center;
+  transform: scaleY(-1);
+  opacity: 0.7;
+  pointer-events: none;
+}
+html[data-theme="lacquer"] #scrubber-dock .round-btn {
+  background: var(--lq-gold-soft);
+  color: var(--lq-red-deep);
+  border: 1px solid var(--lq-gold);
+}
+html[data-theme="lacquer"] #scrubber-dock .play-speed-btn {
+  background: var(--lq-chip);
+  color: var(--lq-cream);
+  border-color: var(--lq-chip-edge);
+}
+html[data-theme="lacquer"] #scrubber-dock .year-stepper {
+  background: var(--lq-paper);
+  border: 1px solid var(--lq-gold);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--lq-paper), inset 0 0 0 3px rgba(158, 42, 28, 0.3);
+}
+html[data-theme="lacquer"] #scrubber-dock .step-nav-btn {
+  background: rgba(125, 28, 18, 0.08);
+  color: var(--lq-red);
+  border-radius: 3px;
+}
+html[data-theme="lacquer"] #inp-year {
+  background: transparent;
+  color: var(--text-main);
+}
+html[data-theme="lacquer"] #scrubber-dock .unit-label {
+  color: var(--text-secondary);
+}
+html[data-theme="lacquer"] #scrubber-ticks,
+html[data-theme="lacquer"] #scrubber-ruler-ticks,
+html[data-theme="lacquer"] #scrubber-ruler-ticks .ruler-label {
+  color: #ecd9b0 !important;
+}
+html[data-theme="lacquer"] #scrubber-track {
+  box-shadow: 0 0 0 1px var(--lq-gold);
+}
+html[data-theme="lacquer"] #scrubber-handle {
+  border-color: var(--lq-gold-soft) !important;
+}
+html[data-theme="lacquer"] #scrubber-Bubble {
+  background: var(--lq-paper);
+  color: var(--lq-red-deep);
+  border: 1px solid var(--lq-gold);
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="lacquer"] #bubble-years-ago {
+  color: #6b4a2a;
+}
+html[data-theme="lacquer"] #scrubber-Bubble::after {
+  border-top-color: var(--lq-paper) !important;
+}
+/* Phone dynasty chips sit on the lacquer dock; the active chip keeps its dynasty tint */
+html[data-theme="lacquer"] .era-chip {
+  background: var(--lq-chip);
+  border-color: var(--lq-chip-edge);
+  border-radius: 4px;
+  color: var(--lq-cream);
+}
+html[data-theme="lacquer"] .era-chip.is-active {
+  border-color: var(--lq-gold-soft);
+}
+
+/* Dialogs: 金笺 with a lacquer title band */
+html[data-theme="lacquer"] .feedback-modal {
+  background: rgba(40, 10, 5, 0.58);
+}
+html[data-theme="lacquer"] .feedback-dialog {
+  background: var(--lq-paper);
+  border: 1px solid var(--lq-gold);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 4px var(--lq-paper), inset 0 0 0 5px rgba(158, 42, 28, 0.4), 0 20px 50px rgba(30, 6, 2, 0.45);
+}
+html[data-theme="lacquer"] .fb-head {
+  background: linear-gradient(180deg, var(--lq-red), var(--lq-red-deep));
+  color: var(--lq-paper);
+  border-bottom: 2px solid var(--lq-gold);
+}
+html[data-theme="lacquer"] .fb-head * {
+  color: inherit;
+}
+html[data-theme="lacquer"] .fb-close-btn {
+  background: var(--lq-chip);
+  border-color: var(--lq-chip-edge);
+  border-radius: 4px;
+}
+html[data-theme="lacquer"] .fb-close-btn:hover {
+  background: var(--lq-gold-soft);
+  border-color: var(--lq-gold);
+  color: var(--lq-red-deep);
+}
+
+/* ═══ 宣纸水墨 · ink wash on rice paper ═══════════════════ */
+html[data-theme="ink"] {
+  --bg-parchment: #efe7d6;
+  --text-main: #1f1c19;
+  --text-secondary: #4a453f;
+  --text-muted: #6f685f;
+  --vermilion: #a8342a;
+  --amber-gold: #8f7a55;
+  --hairline: rgba(31, 28, 25, 0.16);
+  --card-shadow: 0 1px 0 rgba(31, 28, 25, 0.06), 0 6px 18px rgba(60, 48, 30, 0.08);
+  --corner-radius: 3px;
+  --sans-stack: var(--serif-stack);
+  --ink-paper: #f4eddd;
+  --ink-paper-hi: #faf5ea;
+  --ink-edge: rgba(31, 28, 25, 0.22);
+  /* rice-paper fibre: low-alpha fractal noise */
+  --ink-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .06' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  /* tapered brush-stroke rule */
+  --ink-brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.4C40 1.6 120 1.2 200 2.2S360 4.6 400 2.8L400 3.6C330 5.4 260 4.4 200 4S60 4.8 0 3.8Z' fill='%231f1c19' fill-opacity='.55'/%3E%3C/svg%3E");
+  background: var(--ink-paper) var(--ink-fibre);
+}
+html[data-theme="ink"] body {
+  background: var(--ink-paper) var(--ink-fibre);
+  color: var(--text-main);
+  font-family: var(--serif-stack);
+}
+
+/* Header: paper with a brush stroke beneath */
+html[data-theme="ink"] #nav-bar {
+  background: rgba(244, 237, 221, 0.94) var(--ink-fibre);
+  border-bottom: 0;
+  box-shadow: none;
+}
+html[data-theme="ink"] #nav-bar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 5px;
+  background: var(--ink-brush) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+html[data-theme="ink"] .brand-group .seal-mark {
+  color: var(--text-main);
+  letter-spacing: 0.04em;
+}
+html[data-theme="ink"] .brand-group .subtitle-mark {
+  color: var(--text-secondary);
+  letter-spacing: 0.12em;
+}
+
+/* John's seal: vermilion 白文 chop, the only red at the top */
+html[data-theme="ink"] .brand-group .home-link::after {
+  content: '约翰';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  writing-mode: vertical-rl;
+  width: 19px;
+  height: 19px;
+  margin-left: 6px;
+  font-family: var(--calligraphy-stack);
+  font-size: 8.5px;
+  line-height: 1;
+  letter-spacing: -0.5px;
+  color: #f7efe2;
+  background: var(--vermilion);
+  border-radius: 2px 3px 2px 3px;
+  box-shadow: inset 0 0 0 1.2px #f7efe2, inset 0 0 0 2px var(--vermilion);
+  transform: rotate(-3deg);
+  opacity: 0.92;
+}
+
+/* Buttons: near-square, ink when pressed */
+html[data-theme="ink"] .action-btn {
+  border-radius: 2px;
+  letter-spacing: 0.06em;
+  font-family: var(--serif-stack);
+}
+html[data-theme="ink"] .action-btn.subtle {
+  background: rgba(250, 245, 234, 0.7);
+  color: var(--text-main);
+  border-color: var(--ink-edge);
+}
+html[data-theme="ink"] .action-btn.subtle:hover {
+  background: var(--ink-paper-hi);
+  border-color: rgba(31, 28, 25, 0.45);
+}
+html[data-theme="ink"] .action-btn.subtle.is-active,
+html[data-theme="ink"] .action-btn.subtle[aria-pressed="true"] {
+  background: var(--text-main);
+  color: var(--ink-paper);
+  border-color: var(--text-main);
+}
+html[data-theme="ink"] .round-btn {
+  background: #f7f1e4;
+  border-color: rgba(31, 28, 25, 0.3);
+  box-shadow: none;
+}
+html[data-theme="ink"] .round-btn:hover {
+  background: #fffaf0;
+}
+
+/* Popovers, legend and balloon */
+html[data-theme="ink"] .more-popover,
+html[data-theme="ink"] .layers-popover,
+html[data-theme="ink"] .locale-popover,
+html[data-theme="ink"] #map-key {
+  background: rgba(246, 240, 227, 0.97) var(--ink-fibre);
+  border: 1px solid var(--ink-edge);
+  border-radius: 3px;
+  box-shadow: 0 8px 22px rgba(60, 48, 30, 0.12);
+}
+html[data-theme="ink"] #milestone-balloon {
+  background: rgba(247, 241, 228, 0.97) var(--ink-fibre);
+  border: 1px solid rgba(31, 28, 25, 0.3);
+  border-radius: 2px;
+  box-shadow: 0 6px 16px rgba(60, 48, 30, 0.12);
+}
+
+/* Chronicle pane: calligraphic headings, events as a dashed ledger */
+html[data-theme="ink"] #chronicle-pane {
+  background: linear-gradient(180deg, rgba(248, 243, 232, 0.6), rgba(238, 230, 214, 0.55)), var(--ink-fibre);
+  border-left: 1px solid var(--hairline);
+}
+html[data-theme="ink"] #chronicle-pane h2,
+html[data-theme="ink"] #chronicle-pane h3,
+html[data-theme="ink"] .feedback-dialog h2,
+html[data-theme="ink"] .feedback-dialog h3 {
+  font-family: var(--calligraphy-stack);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--text-main);
+}
+html[data-theme="ink"] #chronicle-pane h2::after,
+html[data-theme="ink"] #chronicle-pane h3::after {
+  content: '';
+  display: block;
+  height: 4px;
+  margin-top: 5px;
+  max-width: 140px;
+  background: var(--ink-brush) left / 100% 100% no-repeat;
+}
+html[data-theme="ink"] #milestone-list li {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed rgba(31, 28, 25, 0.16);
+  border-radius: 0;
+}
+html[data-theme="ink"] #milestone-list li:not(.polity-empty):not(.is-current):hover {
+  background: rgba(31, 28, 25, 0.04);
+}
+html[data-theme="ink"] #milestone-list li.is-current {
+  background: rgba(250, 245, 234, 0.85);
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 var(--text-main);
+}
+html[data-theme="ink"] #milestone-list .ev-yr {
+  color: var(--text-main);
+}
+html[data-theme="ink"] #milestone-list li.is-current .ev-yr {
+  color: var(--vermilion);
+}
+
+/* Timeline: paper dock under a brush stroke, ink bubble */
+html[data-theme="ink"] #scrubber-dock {
+  --scrubber-surface: rgba(236, 227, 208, 0.94);
+  position: relative;
+  background: var(--scrubber-surface) var(--ink-fibre);
+  border-top: 0;
+}
+html[data-theme="ink"] #scrubber-dock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 5px;
+  background: var(--ink-brush) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+html[data-theme="ink"] #scrubber-Bubble {
+  background: var(--text-main);
+  color: var(--ink-paper);
+  border-radius: 2px;
+  box-shadow: 0 2px 5px rgba(31, 28, 25, 0.25);
+  letter-spacing: 0.04em;
+}
+
+/* Dialogs */
+html[data-theme="ink"] .feedback-modal {
+  background: rgba(31, 28, 25, 0.42);
+}
+html[data-theme="ink"] .feedback-dialog {
+  background: #f6f0e3 var(--ink-fibre);
+  border: 1px solid rgba(31, 28, 25, 0.28);
+  border-radius: 3px;
+  box-shadow: 0 18px 44px rgba(31, 24, 18, 0.28);
+}
+
+@media (max-width: 400px) {
+  html[data-theme="ink"] .brand-group .home-link::after {
+    width: 15px;
+    height: 15px;
+    font-size: 6.8px;
+    margin-left: 4px;
+  }
+}
+
+/* ═══ 青绿山水 · blue-green landscape on silk ═════════════ */
+html[data-theme="qinglv"] {
+  --bg-parchment: #efe7d3;
+  --water-fill: #d2e0da;
+  --text-main: #1d2b2c;
+  --text-secondary: #43514f;
+  --text-muted: #56615b;
+  --vermilion: #1f5b88; /* the accent role becomes 石青 azurite */
+  --amber-gold: #a8722e;
+  --hairline: rgba(31, 75, 92, 0.16);
+  --card-shadow: 0 10px 28px rgba(28, 60, 70, 0.13), 0 1px 2px rgba(28, 60, 70, 0.08);
+  --corner-radius: 10px;
+  --ql-azurite: #1f5b88;
+  --ql-azurite-deep: #173f5f;
+  --ql-malachite: #276853;
+  --ql-silk: #f8f3e6;
+  --ql-silk-hi: #f7f1e3;
+  --ql-seal: #c23a2b;
+  --ql-edge: rgba(31, 91, 136, 0.3);
+  --ql-wash: rgba(47, 125, 102, 0.1);
+  --ql-wash-strong: rgba(47, 125, 102, 0.16);
+  /* azurite peaks → malachite slopes → ochre foothills, as in 千里江山图 */
+  --ql-band: linear-gradient(90deg, #1f5b88 0%, #2f7d66 48%, #8fc2a8 72%, #c49a5a 100%);
+  --ql-weave:
+    repeating-linear-gradient(0deg, rgba(120, 100, 60, 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(120, 100, 60, 0.03) 0 1px, transparent 1px 3px);
+}
+html[data-theme="qinglv"] body {
+  background:
+    var(--ql-weave),
+    radial-gradient(1200px 600px at 20% -10%, rgba(250, 246, 234, 0.9), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(143, 194, 168, 0.28), transparent 60%),
+    var(--bg-parchment);
+}
+/* Map symbols (capitals, event pins, traces) keep their cartographic red */
+html[data-theme="qinglv"] #atlas-svg {
+  --vermilion: #b5452f;
+}
+
+/* Top bar: silk with the 青绿 gradation band */
+html[data-theme="qinglv"] #nav-bar {
+  background:
+    var(--ql-band) bottom / 100% 2px no-repeat,
+    var(--ql-weave),
+    linear-gradient(180deg, rgba(247, 241, 227, 0.95), rgba(239, 231, 211, 0.92));
+  border-bottom: 1px solid rgba(31, 91, 136, 0.28);
+}
+html[data-theme="qinglv"] .brand-group .seal-mark {
+  color: var(--ql-azurite-deep);
+  text-shadow: 0 0 0.5px rgba(23, 63, 95, 0.4);
+}
+html[data-theme="qinglv"] .brand-group .subtitle-mark {
+  color: var(--text-secondary);
+}
+
+/* John's seal: 朱砂 白文 square, the only red in the chrome */
+html[data-theme="qinglv"] .brand-group .home-link::after {
+  content: '约翰';
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  width: 20px;
+  height: 20px;
+  margin-left: 5px;
+  font-family: var(--serif-stack);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fbf3e4;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.12), transparent 45%), var(--ql-seal);
+  border-radius: 2px 3px 2px 4px;
+  box-shadow: inset 0 0 0 1.5px var(--ql-seal), inset 0 0 0 2.5px rgba(251, 243, 228, 0.75);
+  transform: rotate(-3deg) translateY(1px);
+  opacity: 0.92;
+}
+
+/* Buttons */
+html[data-theme="qinglv"] .action-btn {
+  border-radius: 7px;
+}
+html[data-theme="qinglv"] .action-btn.subtle {
+  background: rgba(250, 246, 235, 0.72);
+  border-color: rgba(31, 91, 136, 0.2);
+  color: var(--text-main);
+}
+html[data-theme="qinglv"] .action-btn.subtle:hover {
+  background: #fbf7ec;
+  border-color: rgba(47, 125, 102, 0.5);
+  color: var(--ql-azurite-deep);
+}
+html[data-theme="qinglv"] .action-btn.subtle.is-active,
+html[data-theme="qinglv"] .round-btn.is-playing {
+  background: var(--ql-azurite);
+  border-color: var(--ql-azurite);
+  color: var(--ql-silk-hi);
+}
+html[data-theme="qinglv"] .action-btn.accent {
+  background: var(--ql-azurite);
+  color: var(--ql-silk-hi);
+  box-shadow: 0 4px 12px rgba(31, 91, 136, 0.28);
+}
+html[data-theme="qinglv"] .action-btn.accent:hover {
+  background: var(--ql-azurite-deep);
+}
+html[data-theme="qinglv"] .toolbar-divider {
+  background: rgba(31, 91, 136, 0.22);
+}
+html[data-theme="qinglv"] .round-btn {
+  background: #faf6ec;
+  border-color: rgba(31, 91, 136, 0.22);
+  box-shadow: 0 2px 6px rgba(28, 60, 70, 0.1);
+}
+html[data-theme="qinglv"] .round-btn:hover,
+html[data-theme="qinglv"] .play-speed-btn:hover:not(:disabled) {
+  border-color: var(--ql-malachite);
+  color: var(--ql-azurite);
+}
+html[data-theme="qinglv"] .play-speed-btn {
+  background: rgba(250, 246, 236, 0.9);
+  border-color: rgba(31, 91, 136, 0.2);
+}
+html[data-theme="qinglv"] .play-speed-btn.is-custom-speed {
+  border-color: rgba(47, 125, 102, 0.55);
+  background: rgba(47, 125, 102, 0.12);
+  color: var(--ql-malachite);
+}
+html[data-theme="qinglv"] .era-chip {
+  background: rgba(250, 246, 236, 0.7);
+  border-color: rgba(31, 91, 136, 0.18);
+}
+
+/* Popovers */
+html[data-theme="qinglv"] .more-popover,
+html[data-theme="qinglv"] .layers-popover,
+html[data-theme="qinglv"] .locale-popover {
+  background: var(--ql-weave), rgba(248, 243, 230, 0.98);
+  border: 1px solid var(--ql-edge);
+  border-top: 2px solid var(--ql-malachite);
+  box-shadow: 0 12px 30px rgba(28, 60, 70, 0.18);
+}
+html[data-theme="qinglv"] .more-pop-link:hover,
+html[data-theme="qinglv"] .locale-pop-item:hover {
+  color: var(--ql-azurite-deep);
+}
+
+/* Map overlays */
+html[data-theme="qinglv"] .search-input-wrap {
+  background: rgba(248, 243, 230, 0.92);
+  border-color: rgba(31, 91, 136, 0.22);
+  box-shadow: 0 3px 10px rgba(28, 60, 70, 0.08);
+}
+html[data-theme="qinglv"] #map-search-box:focus-within .search-input-wrap {
+  background: rgba(250, 246, 236, 0.98);
+  border-color: var(--ql-malachite);
+}
+html[data-theme="qinglv"] #map-key {
+  background: var(--ql-weave), rgba(244, 238, 223, 0.94);
+  border: 1px solid rgba(31, 91, 136, 0.22);
+  border-left: 3px solid var(--ql-malachite);
+}
+html[data-theme="qinglv"] #act-user-location,
+html[data-theme="qinglv"] #act-reset-camera {
+  background: rgba(248, 243, 230, 0.94);
+  border-color: rgba(31, 91, 136, 0.24);
+  color: var(--ql-azurite-deep);
+}
+html[data-theme="qinglv"] #milestone-balloon {
+  background: var(--ql-weave), var(--ql-silk);
+  border: 1px solid var(--ql-edge);
+  border-top: 2px solid var(--ql-azurite);
+  box-shadow: 0 10px 26px rgba(28, 60, 70, 0.18);
+}
+html[data-theme="qinglv"] #milestone-balloon::before {
+  background: var(--ql-silk);
+  border-color: var(--ql-edge);
+}
+
+/* Chronicle pane */
+html[data-theme="qinglv"] #chronicle-pane {
+  background: var(--ql-weave), linear-gradient(180deg, rgba(250, 245, 233, 0.82), rgba(234, 226, 205, 0.6));
+  border-left: 1px solid rgba(31, 91, 136, 0.18);
+}
+html[data-theme="qinglv"] .dynasty-desc,
+html[data-theme="qinglv"] #milestone-list li {
+  font-family: var(--serif-stack);
+}
+html[data-theme="qinglv"] .seat-tag {
+  background: rgba(47, 125, 102, 0.12);
+  color: var(--ql-malachite);
+}
+html[data-theme="qinglv"] .milestone-section h3 {
+  color: var(--ql-malachite);
+  letter-spacing: 0.12em;
+}
+html[data-theme="qinglv"] #milestone-list li {
+  background: rgba(252, 248, 238, 0.6);
+  border-color: rgba(31, 91, 136, 0.14);
+  border-radius: 6px;
+}
+html[data-theme="qinglv"] #milestone-list li:not(.polity-empty):not(.is-current):hover {
+  background: rgba(252, 248, 238, 0.95);
+  border-color: rgba(47, 125, 102, 0.4);
+}
+html[data-theme="qinglv"] #milestone-list li.is-current {
+  background: linear-gradient(90deg, rgba(143, 194, 168, 0.2), rgba(252, 249, 241, 0.98) 40%);
+  border-color: rgba(31, 91, 136, 0.55);
+  box-shadow: inset 3px 0 0 var(--ql-malachite), 0 2px 8px rgba(28, 60, 70, 0.08);
+}
+html[data-theme="qinglv"] #act-toggle-pane {
+  border-color: var(--ql-edge);
+  color: var(--ql-azurite);
+}
+
+/* Timeline */
+html[data-theme="qinglv"] #scrubber-dock {
+  --scrubber-surface: rgba(236, 228, 207, 0.93);
+  border-top: 1px solid rgba(31, 91, 136, 0.26);
+  background: var(--ql-band) top / 100% 2px no-repeat, var(--ql-weave), var(--scrubber-surface);
+}
+html[data-theme="qinglv"] #scrubber-Bubble {
+  background: linear-gradient(180deg, #21618f, var(--ql-azurite-deep));
+  color: var(--ql-silk-hi);
+  border: 1px solid rgba(143, 194, 168, 0.55);
+  box-shadow: 0 3px 8px rgba(23, 63, 95, 0.3);
+}
+html[data-theme="qinglv"] #bubble-years-ago {
+  color: #cfe3d6;
+}
+html[data-theme="qinglv"] #scrubber-Bubble::after {
+  border-top-color: var(--ql-azurite-deep);
+}
+html[data-theme="qinglv"] #scrubber-track {
+  background: #e2dac3;
+  box-shadow: inset 0 1px 2px rgba(28, 60, 70, 0.18), 0 0 0 1px rgba(31, 91, 136, 0.12);
+}
+html[data-theme="qinglv"] #scrubber-handle {
+  background: var(--ql-azurite-deep);
+  box-shadow: 0 0 0 2px rgba(247, 241, 227, 0.95), 0 0 0 3px rgba(47, 125, 102, 0.5);
+}
+html[data-theme="qinglv"] .timeline-edge::before {
+  background: var(--ql-azurite-deep);
+}
+html[data-theme="qinglv"] #scrubber-viewport.is-zoomed ~ .timeline-edge::before,
+html[data-theme="qinglv"] .timeline-edge.is-active::before {
+  background: var(--ql-malachite);
+}
+
+/* Dialogs */
+html[data-theme="qinglv"] .feedback-modal {
+  background: rgba(20, 40, 46, 0.48);
+}
+html[data-theme="qinglv"] .feedback-dialog {
+  background: var(--ql-weave), rgba(249, 245, 233, 0.99);
+  border: 1px solid var(--ql-edge);
+  box-shadow: 0 22px 54px rgba(20, 40, 46, 0.3);
+}
+html[data-theme="qinglv"] .fb-head {
+  position: relative;
+  background: linear-gradient(180deg, #f3ecd9, #ece3cc);
+  border-bottom: 1px solid rgba(31, 91, 136, 0.2);
+}
+html[data-theme="qinglv"] .fb-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ql-band);
+  opacity: 0.6;
+}
+html[data-theme="qinglv"] .upd-entry {
+  border-left-color: rgba(47, 125, 102, 0.35);
+}
+html[data-theme="qinglv"] .upd-entry::before {
+  border-color: var(--ql-malachite);
+  background: var(--ql-silk-hi);
+}
+html[data-theme="qinglv"] .upd-entry:first-child::before {
+  background: var(--ql-azurite);
+  border-color: var(--ql-azurite);
+}
+
+/* Upstream's vermilion tints (rgba(181, 69, 47, …)) recast in 石绿 / 石青 */
+html[data-theme="qinglv"] .more-pop-link:hover,
+html[data-theme="qinglv"] .locale-pop-item:hover,
+html[data-theme="qinglv"] .topic-inline-link:hover,
+html[data-theme="qinglv"] #milestone-balloon .ep-place,
+html[data-theme="qinglv"] #milestone-balloon .ep-close,
+html[data-theme="qinglv"] .gen-filter-pill,
+html[data-theme="qinglv"] .genealogy-list li:hover,
+html[data-theme="qinglv"] .t-cap-badge,
+html[data-theme="qinglv"] #genealogy-lore,
+html[data-theme="qinglv"] .genealogy-list li.pass-lore-banner,
+html[data-theme="qinglv"] .t-ev-row:hover,
+html[data-theme="qinglv"] .phase-dot:hover,
+html[data-theme="qinglv"] .search-clear-btn:hover,
+html[data-theme="qinglv"] .search-results-list li:hover,
+html[data-theme="qinglv"] .sr-tag,
+html[data-theme="qinglv"] .challenge-clue-box,
+html[data-theme="qinglv"] .clue-tag,
+html[data-theme="qinglv"] .pill-badge,
+html[data-theme="qinglv"] .key-entry.is-interactive:hover,
+html[data-theme="qinglv"] .ev-journey-btn,
+html[data-theme="qinglv"] .mobile-chronicle-btn,
+html[data-theme="qinglv"] #hover-tip .tt-trace-btn {
+  background: var(--ql-wash);
+}
+html[data-theme="qinglv"] .layer-chip:has(input:checked),
+html[data-theme="qinglv"] .locale-pop-item.is-selected,
+html[data-theme="qinglv"] #milestone-balloon .ep-place:hover,
+html[data-theme="qinglv"] .gen-filter-pill:hover,
+html[data-theme="qinglv"] #genealogy-lore:hover,
+html[data-theme="qinglv"] .genealogy-list li.is-current,
+html[data-theme="qinglv"] .search-results-list li.is-active,
+html[data-theme="qinglv"] .sr-chip-btn:hover,
+html[data-theme="qinglv"] .step-nav-btn:hover,
+html[data-theme="qinglv"] .key-entry.is-interactive.is-active,
+html[data-theme="qinglv"] .jc-nav-btn.is-primary {
+  background: var(--ql-wash-strong);
+}
+html[data-theme="qinglv"] .layer-chip:has(input:checked),
+html[data-theme="qinglv"] #milestone-balloon .ep-place,
+html[data-theme="qinglv"] .gen-filter-pill,
+html[data-theme="qinglv"] .t-cap-badge,
+html[data-theme="qinglv"] #genealogy-lore,
+html[data-theme="qinglv"] .sr-cycle-btn:hover,
+html[data-theme="qinglv"] .sr-chip-btn:hover,
+html[data-theme="qinglv"] .step-nav-btn:hover,
+html[data-theme="qinglv"] #challenge-card,
+html[data-theme="qinglv"] #journey-card,
+html[data-theme="qinglv"] .ev-journey-btn,
+html[data-theme="qinglv"] .jc-nav-btn.is-primary,
+html[data-theme="qinglv"] .mobile-chronicle-btn,
+html[data-theme="qinglv"] .challenge-mobile-hint,
+html[data-theme="qinglv"] .challenge-mobile-again,
+html[data-theme="qinglv"] .quiz-poster-dialog,
+html[data-theme="qinglv"] .fb-close-btn:hover,
+html[data-theme="qinglv"] .fb-more-btn:hover {
+  border-color: var(--ql-edge);
+}
+html[data-theme="qinglv"] .locale-menu-btn.is-active,
+html[data-theme="qinglv"] .more-menu-btn.is-active {
+  border-color: var(--ql-edge) !important;
+}
+html[data-theme="qinglv"] #milestone-balloon .ep-place,
+html[data-theme="qinglv"] .mobile-chronicle-btn {
+  color: var(--ql-malachite);
+}
+html[data-theme="qinglv"] .t-events {
+  border-left-color: rgba(47, 125, 102, 0.35);
+}
+html[data-theme="qinglv"] .quiz-chip-bg {
+  stroke: var(--ql-edge);
+}
+html[data-theme="qinglv"] .challenge-mobile-cta,
+html[data-theme="qinglv"] .challenge-mobile-share {
+  box-shadow: 0 4px 12px rgba(31, 91, 136, 0.28);
+}
+html[data-theme="qinglv"] .fb-input:focus,
+html[data-theme="qinglv"] .fb-textarea:focus,
+html[data-theme="qinglv"] #scrubber-track:focus-visible {
+  box-shadow: 0 0 0 3px rgba(47, 125, 102, 0.3);
+}
+
+@media (max-width: 900px) {
+  html[data-theme="qinglv"] #chronicle-pane {
+    border-left: 0;
+    border-top: 1px solid rgba(31, 91, 136, 0.22);
+  }
+  html[data-theme="qinglv"] #workspace-body:not(.is-mobile-chronicle-open) #chronicle-pane.has-mobile-peek {
+    border-top: 1px solid var(--ql-edge);
+    background: var(--ql-weave), var(--ql-silk-hi);
+  }
+  html[data-theme="qinglv"] #workspace-body:not(.is-mobile-chronicle-open) #chronicle-pane.has-mobile-peek .mobile-peek-pills .ep-place {
+    border-color: rgba(47, 125, 102, 0.34);
+    background: rgba(47, 125, 102, 0.08);
+    color: var(--ql-malachite);
+  }
+  html[data-theme="qinglv"] .brand-group .home-link::after {
+    width: 17px;
+    height: 17px;
+    margin-left: 4px;
+    font-size: 7.5px;
+  }
+}
+@media (max-width: 640px) {
+  html[data-theme="qinglv"] .brand-group .home-link::after {
+    width: 15px;
+    height: 15px;
+    margin-left: 3px;
+    font-size: 6.5px;
+  }
+}
