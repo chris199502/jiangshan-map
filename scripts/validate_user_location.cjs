@@ -26,7 +26,11 @@ class Element {
 
 function fixture() {
   let success, failure;
+  const timers = new Map();
+  let nextTimer = 1;
   const sandbox = {
+    setTimeout: (fn, ms) => { timers.set(nextTimer, { fn, ms }); return nextTimer++; },
+    clearTimeout: id => timers.delete(id),
     window: { addEventListener() {}, isSecureContext: true },
     navigator: { geolocation: { getCurrentPosition(ok, fail) { success = ok; failure = fail; } } },
     document: { createElementNS() { return new Element(); } },
@@ -54,7 +58,11 @@ function fixture() {
     _animateCameraTo(target) { this.camera = target; },
     stopAutoplay() {},
   });
-  return { ctrl, sandbox, elements, success: coords => success({ coords }), failure: code => failure({ code }) };
+  // Runs every pending timer at least `ms` long, like the clock moving forward that far.
+  const elapse = ms => {
+    for (const [id, t] of [...timers]) if (t.ms <= ms && timers.delete(id)) t.fn();
+  };
+  return { ctrl, sandbox, elements, timers, elapse, success: coords => success({ coords }), failure: code => failure({ code }) };
 }
 
 {
@@ -223,6 +231,32 @@ for (const kind of ['unsupported', 'insecure']) {
   f.ctrl.requestUserLocation();
   assert.equal(f.ctrl.userLocationStatus, kind);
   assert.equal(f.elements['act-user-location'].disabled, false);
+}
+// Error notes clear back to idle after about 4 s, and a new request cancels the pending clear.
+for (const fail of [f => f.failure(1), f => f.failure(3), f => f.success({ longitude: -122.42, latitude: 37.77 })]) {
+  const f = fixture();
+  const note = f.elements['user-location-status'];
+  f.ctrl.requestUserLocation();
+  fail(f);
+  assert.ok(!note.classList.contains('is-hidden') && note.textContent, 'The error is shown');
+  f.elapse(3000);
+  assert.ok(note.textContent, 'The error stays readable for a few seconds');
+  f.elapse(4000);
+  assert.equal(f.ctrl.userLocationStatus, 'idle', 'The error clears back to idle');
+  assert.ok(note.classList.contains('is-hidden') && note.textContent === '', 'The error note is hidden');
+}
+{
+  const f = fixture();
+  const note = f.elements['user-location-status'];
+  f.ctrl.requestUserLocation();
+  f.failure(3);
+  f.ctrl.requestUserLocation();
+  f.elapse(60000);
+  assert.equal(f.ctrl.userLocationStatus, 'locating', 'A retry is not cleared by the earlier error timer');
+  assert.equal(note.textContent, '正在获取位置…');
+  f.success({ longitude: 118.78, latitude: 32.04 });
+  f.elapse(60000);
+  assert.equal(f.ctrl.userLocationStatus, 'ready', 'A located device stays ready');
 }
 {
   const { ctrl } = fixture();

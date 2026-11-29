@@ -135,9 +135,10 @@
     },
   ];
 
-  // Same deep-link params as the boot script in index.html. Read the URL the page was opened
-  // with, because the app rewrites ?year= and ?lang= into the address bar while browsing.
-  const DEEP_LINK_RE = /[?&](year|place|lng|person|event|journey|trace|q)=/;
+  // Every share param that js/atlas_api.js acts on at boot (the index.html preload regex plus
+  // quiz, polity, center, zoom and hover). Read the URL the page was opened with, because the
+  // app rewrites ?year= and ?lang= into the address bar while browsing.
+  const DEEP_LINK_RE = /[?&](year|place|lng|person|event|journey|trace|q|quiz|polity|center|zoom|hover)=/;
   function openedAsDeepLink() {
     let url = '';
     try {
@@ -187,6 +188,8 @@
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
       modal.setAttribute('aria-labelledby', 'upd-modal-title');
+      // Clicks on plain text focus the dialog instead of <body>, so keys stay inside it.
+      modal.tabIndex = -1;
 
       const dialog = el('div', 'feedback-dialog updates-dialog');
       const head = el('div', 'fb-head');
@@ -233,6 +236,15 @@
       modal.addEventListener('pointerdown', (e) => {
         if (e.target === modal) this._closeUpdateNotes();
       });
+      // Tab cycles through the close button and the footer links.
+      modal.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab') return;
+        const stops = [closeBtn, link, contact];
+        const at = stops.indexOf(document.activeElement);
+        const next = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length;
+        e.preventDefault();
+        stops[next].focus();
+      });
       return modal;
     }
 
@@ -273,6 +285,7 @@
       if (typeof document === 'undefined') return false;
       const modal = this._ensureUpdatesModalDom();
       this._renderUpdateNotes();
+      if (!this._updatesOpen) this._updatesReturnFocus = document.activeElement;
       this._updatesOpen = true;
       modal.classList.remove('is-hidden');
       const closeBtn = this._id('act-updates-close');
@@ -285,6 +298,14 @@
       this._updatesOpen = false;
       const modal = this._id('updates-modal');
       if (modal) modal.classList.add('is-hidden');
+      // Return focus to the opener; on phones it sits in the closed more-menu, so fall back to
+      // the first visible entry button.
+      const shown = (node) =>
+        node && node !== document.body && node.isConnected !== false && typeof node.focus === 'function' &&
+        (!node.getClientRects || node.getClientRects().length > 0);
+      const target = [this._updatesReturnFocus, this._id('act-updates'), this._id('act-more-menu')].find(shown);
+      this._updatesReturnFocus = null;
+      if (target) target.focus({ preventScroll: true });
       return true;
     }
 

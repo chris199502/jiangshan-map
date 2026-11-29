@@ -5787,7 +5787,6 @@ html[lang="en"] #act-toggle-pane .tp-label {
   }
 
   #map-key.is-mobile-expanded {
-    max-width: calc(100% - 16px);
     max-height: 190px;
     overflow-y: auto;
     padding: 7px 10px;

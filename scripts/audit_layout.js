@@ -126,6 +126,20 @@ window.addEventListener('load', () => {
       timelineEndText: document.querySelector('#timeline-end').getAttribute('aria-valuetext'),
       expectedEndText: ctrl.formatYear(ctrl._progressToYear(ctrl._scrubberView.end)),
       handle: rectOf('#scrubber-handle'),
+      timelineStartText: document.querySelector('#timeline-start').getAttribute('aria-valuetext'),
+      clippedRulerLabels: (() => {
+        const vp = document.querySelector('#scrubber-viewport').getBoundingClientRect();
+        return Array.from(document.querySelectorAll('#scrubber-ruler-ticks .ruler-label'))
+          .filter((l) => window.getComputedStyle(l).visibility === 'visible')
+          .map((l) => ({ text: l.textContent, r: l.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && r.right > vp.left && r.left < vp.right && (r.left < vp.left - 0.5 || r.right > vp.right + 0.5))
+          .map(({ text }) => text);
+      })(),
+      locationButtonHit: (() => {
+        const b = document.querySelector('#act-user-location').getBoundingClientRect();
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return Boolean(hit && hit.closest('#act-user-location'));
+      })(),
     });
 
     const states = {};
@@ -153,6 +167,27 @@ window.addEventListener('load', () => {
     states.controlsAtRest = snapshotState();
     frame.classList.add('is-camera-moved');
     states.controlsMoved = snapshotState();
+    frame.classList.remove('is-camera-moved');
+
+    // A crop belongs to the phone ruler's current year window; jumping to another dynasty
+    // must not carry it over, and a cropped ruler must not cut its edge labels.
+    ctrl._setScrubberView(0, 1);
+    ctrl.jumpToYear(-221);
+    ctrl._setScrubberView(0.32, 1);
+    ctrl.jumpToYear(1415);
+    states.cropThenJump = snapshotState();
+    ctrl._setScrubberView(0.32, 1);
+    ctrl.jumpToYear(1500);
+    states.croppedRuler = snapshotState();
+    ctrl._setScrubberView(0, 1);
+
+    const legendToggle = document.querySelector('#map-key .key-mobile-toggle');
+    if (legendToggle && window.getComputedStyle(legendToggle).display !== 'none') {
+      if (ctrl._closeUpdateNotes) ctrl._closeUpdateNotes();
+      legendToggle.click();
+      states.legendExpanded = snapshotState();
+      legendToggle.click();
+    }
 
     const out = document.createElement('script');
     out.id = 'atlas-layout-probe-json';
@@ -237,6 +272,15 @@ function verifyViewportStates(label, width, height, states) {
     assert(st.yearsAgoText === '距今 ' + (new Date().getFullYear() - st.year - (st.year < 0 ? 1 : 0)) + ' 年', `${ctx}: years-ago line must follow the selected year`);
 
     assert(st.timelineEndText.startsWith(st.expectedEndText + ' ('), `${ctx}: right trim handle describes the wrong year (${st.timelineEndText} vs ${st.expectedEndText})`);
+    const handleX = (st.handle.left + st.handle.right) / 2;
+    assert(handleX >= st.viewport.left - 3 && handleX <= st.viewport.right + 3, `${ctx}: timeline thumb (${handleX}) is outside the visible ruler (${st.viewport.left}..${st.viewport.right})`);
+    assert(st.clippedRulerLabels.length === 0, `${ctx}: ruler labels cut by the visible edges: ${st.clippedRulerLabels.join(', ')}`);
+    if (stateName === 'legendExpanded') {
+      assert(st.locationButtonHit, `${ctx}: the expanded legend covers #act-user-location`);
+    }
+    if (width <= 640 && stateName === 'cropThenJump') {
+      assert(/\(1×\)$/.test(st.timelineStartText), `${ctx}: a crop from another dynasty carried over (${st.timelineStartText})`);
+    }
 
     // 1. Edge handles must wrap #scrubber-track vertically with 2px top/bottom lip
     for (const [edgeName, edge] of [['#timeline-start', st.edgeStart], ['#timeline-end', st.edgeEnd]]) {

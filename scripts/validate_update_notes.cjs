@@ -31,7 +31,7 @@ class Element {
   hasAttribute(key) { return key in this.attributes; }
   appendChild(child) { this.children.push(child); return child; }
   addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
-  focus() {}
+  focus() { Element.focused = this; }
   set innerHTML(_) { this.children = []; }
 }
 
@@ -53,6 +53,7 @@ function fixture({ storage, search = '', navUrl, embed = false, locale = 'zh' } 
     document: {
       body: Object.assign(body, { appendChild(child) { Element.prototype.appendChild.call(body, child); index(child); return child; } }),
       documentElement,
+      get activeElement() { return Element.focused || body; },
       createElement: (tag) => new Element(tag),
       createElementNS: (_, tag) => new Element(tag),
     },
@@ -70,10 +71,14 @@ function fixture({ storage, search = '', navUrl, embed = false, locale = 'zh' } 
     _closeLocalePopover: () => false,
     _closeMorePopover: () => false,
   });
+  Element.focused = null;
+  const opener = new Element('button');
+  opener.id = 'act-updates';
+  index(opener);
   const modal = () => byId.get('updates-modal');
   const visible = () => Boolean(modal()) && !modal().classList.contains('is-hidden');
   const entries = () => byId.get('upd-timeline').children;
-  return { Ctrl, ctrl, visible, entries };
+  return { Ctrl, ctrl, visible, entries, modal, opener };
 }
 
 function memoryStorage() {
@@ -177,6 +182,39 @@ const storage = memoryStorage();
   assert.equal(f.entries()[0].children[1].children[0].textContent, NOTES[0].items[0].en, 'English locale shows en text');
 }
 
+// Focus moves into the dialog, Tab stays inside it, and closing returns focus to the opener
+// (or to the updates button when the page itself opened the dialog).
+{
+  const f = fixture({ storage: memoryStorage() });
+  const close = () => f.ctrl._id('act-updates-close');
+  const tab = (shiftKey = false) => {
+    const e = { key: 'Tab', shiftKey, prevented: false, preventDefault() { this.prevented = true; } };
+    f.modal().listeners.keydown.forEach((fn) => fn(e));
+    assert.ok(e.prevented, 'Tab is handled by the dialog');
+  };
+  const trigger = new Element('button');
+  trigger.focus();
+  f.ctrl.openUpdateNotes();
+  const active = () => Element.focused;
+  assert.equal(active(), close(), 'Opening focuses the close button');
+  const ring = ['lnk-updates-upstream', 'lnk-updates-contact', 'act-updates-close', 'lnk-updates-upstream'];
+  for (const id of ring) {
+    tab();
+    assert.equal(active(), f.ctrl._id(id), `Tab moves to ${id} inside the dialog`);
+  }
+  tab(true);
+  assert.equal(active(), close(), 'Shift+Tab wraps back to the close button');
+  tab(true);
+  assert.equal(active(), f.ctrl._id('lnk-updates-contact'), 'Shift+Tab from the first stop wraps to the last');
+  f.ctrl._closeUpdateNotes();
+  assert.equal(active(), trigger, 'Closing restores focus to the element that opened the dialog');
+
+  Element.focused = null;
+  f.ctrl.openUpdateNotes();
+  f.ctrl._closeUpdateNotes();
+  assert.equal(active(), f.opener, 'Without an opener, closing focuses the updates button');
+}
+
 // The footer credits the upstream author and gives the fork maintainer's contact.
 {
   const f = fixture({ storage: memoryStorage() });
@@ -189,7 +227,13 @@ const storage = memoryStorage();
 }
 
 // Embeds and shared deep links skip without marking seen.
-for (const opts of [{ embed: true }, { search: '?year=1082' }, { navUrl: 'https://example.test/?event=taiping', search: '?event=taiping' }]) {
+const sharedLinks = ['?quiz=locate', '?polity=nanming', '?center=116.4,39.9&zoom=4', '?zoom=3', '?hover=kaifeng'];
+for (const opts of [
+  { embed: true },
+  { search: '?year=1082' },
+  { navUrl: 'https://example.test/?event=taiping', search: '?event=taiping' },
+  ...sharedLinks.map((search) => ({ navUrl: `https://example.test/${search}`, search })),
+]) {
   const s = memoryStorage();
   const f = fixture({ storage: s, ...opts });
   assert.equal(f.ctrl.maybeShowUpdateNotes(), false, `Auto-show skips ${JSON.stringify(opts)}`);

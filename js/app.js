@@ -1740,6 +1740,8 @@
       const year = Math.round(y);
       // Historical BCE years are negative; there is no year zero.
       const years = new Date().getFullYear() - year - (year < 0 ? 1 : 0);
+      // The timeline runs a year past today; a future year has no "years ago".
+      if (years < 0) return '';
       if (this.locale === 'en') return `${years} ${years === 1 ? 'year' : 'years'} ago`;
       return `距今 ${years} 年`;
     }
@@ -7094,6 +7096,7 @@
       });
       track.addEventListener('pointercancel', () => {
         this._tlDragging = false;
+        if (this._tlWindow) this._syncScrubberUi();
         const wasDragging = Boolean(this.isScrubbing);
         cancelRaf();
         scrubbing = false;
@@ -7317,6 +7320,7 @@
         const span = this._scrubberView.end - this._scrubberView.start;
         const start = Math.max(0, Math.min(1 - span, viewport.scrollLeft / content.clientWidth));
         this._scrubberView = { start, end: start + span };
+        this._fitRulerMarks();
         this._syncScrubberNavigator();
         this._positionScrubberBubble(this._yearToProgress(this.year));
       });
@@ -7341,6 +7345,7 @@
       content.style.width = span < 1 ? `${100 / span}%` : '';
       viewport.scrollLeft = start * content.clientWidth;
       if (Math.abs(span - oldSpan) > 0.000001) this._fitBandLabels();
+      this._fitRulerMarks();
       this._syncScrubberNavigator();
       this._positionScrubberBubble(this._yearToProgress(this.year));
     }
@@ -7644,6 +7649,10 @@
         to: Math.min(this.maxYear, d.toYear + pad),
       };
       this._renderTimelineRuler(this._tlWindow);
+      // The crop is a fraction of the window's years, so a new year range starts uncropped.
+      if (this._scrubberView && (!w || w.from !== this._tlWindow.from || w.to !== this._tlWindow.to)) {
+        this._setScrubberView(0, 1);
+      }
       // The ruler re-centred, so the thumb jumps instead of gliding across it during autoplay.
       const motion = this._id('scrubber-motion');
       if (motion) {
@@ -7698,12 +7707,29 @@
       const yearsPerPx = span / w.width;
       const step =
         [1, 2, 5, 10, 20, 25, 50, 100, 200].find((s) => s / yearsPerPx >= minGapPx) || 500;
+      this._rulerMarks = [];
       for (let y = Math.ceil(w.from / step) * step; y <= w.to; y += step) {
-        const x = (pct(y) / 100) * w.width;
-        if (y === 0 || x < 16 || x > w.width - 16) continue;
-        add(ruler, 'ruler-mark', pct(y));
+        if (y === 0) continue;
+        const mark = add(ruler, 'ruler-mark', pct(y));
         const label = add(ticks, 'ruler-label', pct(y));
         label.textContent = y < 0 ? (en ? `${-y} BCE` : `前${-y}`) : `${y}`;
+        this._rulerMarks.push({ progress: pct(y) / 100, mark, label });
+      }
+      this._fitRulerMarks();
+    }
+
+    // Hide ruler marks within 16px of the visible edges; a cropped ruler scrolls, so the
+    // visible edges move with the crop.
+    _fitRulerMarks() {
+      const w = this._tlWindow;
+      if (!w || !this._rulerMarks) return;
+      const view = this._scrubberView || { start: 0, end: 1 };
+      const span = Math.max(1e-6, view.end - view.start);
+      for (const { progress, mark, label } of this._rulerMarks) {
+        const x = ((progress - view.start) / span) * w.width;
+        const visibility = x < 16 || x > w.width - 16 ? 'hidden' : '';
+        mark.style.visibility = visibility;
+        label.style.visibility = visibility;
       }
     }
 
@@ -10356,6 +10382,16 @@
       const message = this._id('user-location-status');
       message.textContent = messages[status] ? (en ? messages[status][1] : this._zh(messages[status][0])) : '';
       message.classList.toggle('is-hidden', !message.textContent);
+      // Error notes fade back to idle; any newer status (a retry, turning off) replaces the timer.
+      if (this._userLocationStatusTimer) clearTimeout(this._userLocationStatusTimer);
+      this._userLocationStatusTimer = null;
+      if (message.textContent && status !== 'locating') {
+        this._userLocationStatusTimer = setTimeout(() => {
+          this._userLocationStatusTimer = null;
+          this.userLocationStatus = 'idle';
+          this._syncUserLocationUi();
+        }, 4000);
+      }
     }
 
     openUserLocationEvent() {
@@ -11541,6 +11577,8 @@
           e.preventDefault();
           return;
         }
+        // The updates dialog is modal: map shortcuts wait until it closes.
+        if (this._updatesOpen) return;
         if (
           e.target &&
           (e.target.tagName === 'TEXTAREA' || (e.target.closest && e.target.closest('#feedback-modal')))
