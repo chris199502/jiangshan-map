@@ -4320,13 +4320,13 @@ async function runSearchRuntimeSuite(ctx) {
         indexHtml.includes('id="act-locale-menu"') &&
         indexHtml.includes('id="locale-popover"') &&
         ['data-locale="zh"', 'data-locale="zh-tw"', 'data-locale="en"'].every((k) => indexHtml.includes(k)) &&
-        indexHtml.includes('id="act-github-star"') &&
+        indexHtml.includes('id="act-updates"') &&
         indexHtml.includes('id="act-more-menu"') &&
         indexHtml.includes('more-menu-btn') &&
-        indexHtml.includes('id="lnk-more-github"') &&
+        indexHtml.includes('id="lnk-more-updates"') &&
         indexHtml.includes('more-mobile-only') &&
         /<a id="lnk-dynasty-topic"[^>]*>图志<\/a>/.test(indexHtml),
-      'index.html must use compact #act-locale-menu + #locale-popover, split #act-github-star and #act-more-menu on desktop, merge #lnk-more-github into #more-popover on mobile, and keep #lnk-dynasty-topic text clean without arrows'
+      'index.html must use compact #act-locale-menu + #locale-popover, split #act-updates and #act-more-menu on desktop, merge #lnk-more-updates into #more-popover on mobile, and keep #lnk-dynasty-topic text clean without arrows'
     );
     assert(
       cssSrc.includes('#viewport-frame.is-camera-moved .canvas-reset-btn') &&

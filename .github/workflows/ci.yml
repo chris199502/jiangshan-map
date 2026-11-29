@@ -62,3 +62,6 @@ jobs:
 
       - name: Check independent user location
         run: node scripts/validate_user_location.cjs
+
+      - name: Check fork updates timeline
+        run: node scripts/validate_update_notes.cjs

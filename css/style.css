@@ -355,26 +355,13 @@ h2 {
   opacity: 1;
 }
 
-.github-star-btn {
-  text-decoration: none;
+.updates-btn {
   font-weight: 600;
   gap: 4px;
 }
 
-.github-star-btn .star-mark {
-  color: var(--amber-gold);
-  font-size: 12px;
-  line-height: 1;
-  transition: transform 0.15s ease, color 0.15s ease;
-}
-
-.github-star-btn:hover {
+.updates-btn:hover {
   color: var(--text-main);
-}
-
-.github-star-btn:hover .star-mark {
-  color: #d9821b;
-  transform: scale(1.15);
 }
 
 .more-menu-btn {
@@ -3971,7 +3958,7 @@ html[lang="en"] .genealogy-list li {
   .challenge-trigger-btn .chal-full,
   #act-layers-menu .btn-svg,
   #lbl-music,
-  #act-github-star {
+  #act-updates {
     display: none !important;
   }
   .challenge-trigger-btn .chal-short {
@@ -7500,6 +7487,78 @@ html[lang="en"] .mp-lore-lbl {
 
 .fb-foot-link:hover {
   color: var(--vermilion);
+}
+
+/* Fork: updates timeline modal (reuses the feedback modal shell) */
+.updates-dialog {
+  width: min(560px, 100%);
+}
+
+.upd-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.upd-entry {
+  position: relative;
+  padding: 0 0 16px 18px;
+  border-left: 1px solid var(--hairline);
+  margin-left: 5px;
+}
+
+.upd-entry:last-child {
+  padding-bottom: 2px;
+  border-left-color: transparent;
+}
+
+.upd-entry::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bg-parchment);
+  border: 1.5px solid var(--vermilion);
+  box-sizing: border-box;
+}
+
+.upd-entry:first-child::before {
+  background: var(--vermilion);
+}
+
+.upd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+
+.upd-date {
+  font-family: var(--serif-stack);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.upd-version {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.upd-items {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 640px) {

@@ -1195,8 +1195,8 @@ async function runApiSearchSuite(ctx) {
       cssSrc.includes('#scrubber-dock.is-challenge-locked') &&
       cssSrc.includes('#journey-card.is-custom-route') &&
       cssSrc.includes('.more-pop-link.more-mobile-only') &&
-      indexHtml.includes('id="lnk-more-github"'),
-    'app.js, index.html & style.css must implement persistent trace onboarding (#2), traced prefecture highlight (#5), custom route control card (#3), challenge scrubber lock (#6), and mobile-merged GitHub link inside #more-popover'
+      indexHtml.includes('id="lnk-more-updates"'),
+    'app.js, index.html & style.css must implement persistent trace onboarding (#2), traced prefecture highlight (#5), custom route control card (#3), challenge scrubber lock (#6), and mobile-merged updates link inside #more-popover'
   );
   const mockPrefNodes = [
     { dataset: { prefTitle: '黄州' }, classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); } } },

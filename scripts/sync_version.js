@@ -59,6 +59,7 @@ const LAZY_ATTR_ASSETS = [
   { attr: 'data-v-person', datasetKey: 'vPerson', relPath: 'js/atlas_person.js' },
   { attr: 'data-v-genealogy', datasetKey: 'vGenealogy', relPath: 'js/atlas_genealogy.js' },
   { attr: 'data-v-feedback', datasetKey: 'vFeedback', relPath: 'js/atlas_feedback.js' },
+  { attr: 'data-v-updates', datasetKey: 'vUpdates', relPath: 'js/atlas_updates.js' },
 ];
 
 // Lazy bundles that index.html also preloads from an inline script (single-quoted URL).

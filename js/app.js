@@ -547,6 +547,7 @@
         if (backgroundWarmupStarted) return;
         backgroundWarmupStarted = true;
         this._activateOptionalWebfonts();
+        this._ensureUpdates().then((ok) => ok && this.maybeShowUpdateNotes());
         const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
         const constrainedLink = Boolean(
           conn && (conn.saveData || /(^|-)2g$|^3g$/.test(conn.effectiveType || ''))
@@ -1000,6 +1001,24 @@
         });
       }
       return this._feedbackPromise;
+    }
+
+    _isUpdatesLoaded() {
+      return typeof this.openUpdateNotes === 'function';
+    }
+
+    _ensureUpdates() {
+      if (this._isUpdatesLoaded()) return Promise.resolve(true);
+      if (!this._updatesPromise) {
+        this._updatesPromise = this._loadScriptOnce(
+          this._lazyAssetUrl('js/atlas_updates.js', 'vUpdates')
+        ).then(() => {
+          if (this._isUpdatesLoaded()) return true;
+          this._updatesPromise = null;
+          return false;
+        });
+      }
+      return this._updatesPromise;
     }
 
     _openFeedback(tab = 'comment') {
@@ -2361,12 +2380,13 @@
           }
         });
       }
-      const ghBtn = this._id('act-github-star');
-      if (ghBtn) {
-        ghBtn.title =
-          this.locale === 'en'
-            ? 'Star DeanChensj/jiangshan-map on GitHub'
-            : this._zh('在 GitHub 上为「江山时序」点亮 Star');
+      const updatesBtn = this._id('act-updates');
+      if (updatesBtn) {
+        const updatesLbl = this.locale === 'en' ? 'Updates' : this._zh('更新公告');
+        updatesBtn.title = updatesLbl;
+        updatesBtn.setAttribute('aria-label', updatesLbl);
+        const updatesTxt = this._id('lbl-updates');
+        if (updatesTxt) updatesTxt.textContent = updatesLbl;
       }
       const moreBtn = this._id('act-more-menu');
       if (moreBtn) {
@@ -2387,8 +2407,8 @@
       setMoreCopy('sub-more-about', 'deanchen.me', 'deanchen.me');
       setMoreCopy('lbl-more-contact', 'Guestbook & Feedback', '留言与勘误');
       setMoreCopy('sub-more-contact', 'Public notes · Report errata', '访客留言 · 史料勘误反馈');
-      setMoreCopy('lbl-more-github', 'GitHub Repository', 'GitHub 开源仓库');
-      setMoreCopy('sub-more-github', 'DeanChensj/jiangshan-map · ★ Star', 'DeanChensj/jiangshan-map · ★ Star');
+      setMoreCopy('lbl-more-updates', 'Updates', '更新公告');
+      setMoreCopy('sub-more-updates', 'What changed with each upstream sync', '每次同步上游后的新变化');
       if (typeof this._updateFeedbackUi === 'function') this._updateFeedbackUi();
       this._updateMusicUi();
       this._updateAutoplayUi();
@@ -10585,6 +10605,7 @@
 
     // Dismiss the topmost active popover, sheet, or mode one layer at a time.
     _dismissTopOverlay() {
+      if (this._closeUpdateNotes && this._closeUpdateNotes()) return true;
       if (this._closeFeedbackModal && this._closeFeedbackModal()) return true;
       if (this._closeLocalePopover && this._closeLocalePopover()) return true;
       if (this._closeMorePopover && this._closeMorePopover()) return true;
@@ -11114,6 +11135,16 @@
             this._openFeedback('comment');
           });
         }
+        for (const id of ['act-updates', 'lnk-more-updates']) {
+          const updatesEntry = this._id(id);
+          if (!updatesEntry) continue;
+          updatesEntry.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this._closeMorePopover();
+            this._ensureUpdates().then((ok) => ok && this.openUpdateNotes());
+          });
+        }
         document.addEventListener('pointerdown', (e) => {
           if (
             !morePopover.classList.contains('is-hidden') &&
@@ -11427,6 +11458,10 @@
       // Keyboard navigation
       window.addEventListener('keydown', (e) => {
         if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Escape' && this._closeUpdateNotes && this._closeUpdateNotes()) {
+          e.preventDefault();
+          return;
+        }
         if (e.key === 'Escape' && this._closeFeedbackModal && this._closeFeedbackModal()) {
           e.preventDefault();
           return;

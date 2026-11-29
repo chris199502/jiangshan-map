@@ -49,6 +49,14 @@
 - 桌面端距离在 `#milestone-balloon` 的 `.ep-distance` 行，由 `openMilestoneBalloon()` 生成、`_positionMilestoneBalloon()` 刷新。上游 v1.5.0 起 900px 及以下隐藏事件浮签、改用底部栏显示事件，因此手机端距离显示在底部栏事件文字下方的 `#mobile-peek-distance`，由 `_syncMobilePeekDistance()` 更新（打开/关闭事件、切换地点、开关定位时调用）。上游再改浮签或底部栏时，须把两处距离迁移到新的显示入口。
 - 涉及文件：`index.html`、`css/style.css`、`js/app.js`、`scripts/validate_user_location.cjs`；回归命令：`node scripts/validate_user_location.cjs`。同步上游时须保留此功能及 CI 检查。
 
+## 更新公告
+
+- 顶栏右上角原来的上游 GitHub Star 按钮改为“更新公告”按钮 `#act-updates`；手机端该按钮隐藏，入口为 `#more-popover` 里的 `#lnk-more-updates`。弹窗以时间线（新的在上）列出本站每次合并上游后的主要变化，弹窗底部保留上游项目链接。
+- 每台设备在出现新条目后自动弹出一次：展示时把最新条目的 `id` 写入 `localStorage` 的 `jiangshan.updates.seen`，刷新不再重复。嵌入页（`html.is-embed`）和带查询参数的分享链接不自动弹出，也不标记已读，下次普通访问再显示。存储不可用时不报错，仍可手动打开。
+- 内容只在 `js/atlas_updates.js` 的 `UPDATE_NOTES` 里维护，新的在前。条目格式：`{ id: 'YYYY-MM-DD', upstream: 'v1.5.0', commit: '<合并进来的上游提交短哈希>', items: [{ zh, en }] }`。`id` 为本站合并日期，`items` 写 4 至 7 条面向访客的中英文要点，不写提交哈希、PR 编号和内部改动，不提本站隐藏的留言与勘误。
+- 涉及文件：`js/atlas_updates.js`（启动空闲后懒加载）、`js/app.js`（`_ensureUpdates()`、入口与 Esc 关闭、文案）、`index.html`、`css/style.css`（`.updates-btn`、`.upd-*`，弹窗外框沿用 `.feedback-modal`）、`scripts/sync_version.js`（`data-v-updates`）、`scripts/validate_update_notes.cjs`。上游测试里原 `#act-github-star`、`#lnk-more-github` 的断言已改为新 id。
+- **每次合并上游都要在 `UPDATE_NOTES` 顶部新增一条。** 合并后运行 `node scripts/validate_update_notes.cjs --draft` 列出本次带进来的上游提交，据此撰写；把 `commit` 设为本次合并的上游提交。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_update_notes.cjs`。在完整 Git 历史中，若最新的 “Merge upstream ...” 合并缺少对应条目，该检查会失败；CI 为浅克隆，只跑行为检查并打印跳过提示。
+
 ## 手动同步上游
 
 开发和验证环境需要 Node.js 20+、Python 3，并且完整校验使用的 `python3` 命令必须可用。服务器克隆时没有预装 Node.js，本次验证使用临时 Node.js 22；后续维护需自行准备 Node.js。静态网页运行无需 Node.js 或构建。
