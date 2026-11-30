@@ -103,6 +103,7 @@ window.addEventListener('load', () => {
       scrubberView: ctrl && ctrl._scrubberView ? { ...ctrl._scrubberView } : null,
       navBar: rectOf('#nav-bar'),
       searchBox: rectOf('#map-search-box'),
+      gestureGuide: rectOf('#gesture-guide'),
       mapKey: rectOf('#map-key'),
       brDock: rectOf('#canvas-br-dock'),
       mapControls: rectOf('.map-view-controls'),
@@ -164,6 +165,13 @@ window.addEventListener('load', () => {
     const states = {};
     if (!ctrl) throw new Error('Atlas did not initialize');
     states.initial = snapshotState();
+    if (targetW > 900) {
+      document.querySelector('#inp-map-search').focus();
+      await new Promise(resolve => setTimeout(resolve, 200));
+      states.searchFocused = snapshotState();
+      ctrl._closeQuickSearch();
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
 
     if (ctrl && typeof ctrl._setScrubberView === 'function') {
       const p80 = ctrl._yearToProgress(80);
@@ -442,6 +450,7 @@ function verifyViewportStates(label, width, height, states) {
       );
     }
     assert(!boxesOverlap(st.searchBox, st.mapKey, 2), `${ctx}: #map-search-box overlaps #map-key`);
+    assert(!boxesOverlap(st.searchBox, st.gestureGuide, 1), `${ctx}: search overlaps the gesture guide`);
     assert(!boxesOverlap(st.mapKey, st.brDock, 2), `${ctx}: #map-key overlaps #canvas-br-dock`);
     assert(!boxesOverlap(st.navBar, st.searchBox, 1), `${ctx}: #nav-bar overlaps #map-search-box`);
     assert(!boxesOverlap(st.mapKey, st.scrubberDock, 1), `${ctx}: #map-key overlaps #scrubber-dock`);
@@ -456,6 +465,9 @@ function main() {
   try {
     const viewports = [
       ['Desktop', 1280, 800],
+      ['Windowed desktop', 1100, 800],
+      ['Narrow desktop', 1024, 768],
+      ['Desktop breakpoint', 901, 768],
       ['Tablet', 768, 1024],
       ['Mobile', 375, 812],
       ['Phone', 390, 844],
@@ -467,7 +479,7 @@ function main() {
       verifyViewportStates(label, w, h, states);
     }
     console.log(
-      `✓ Responsive UI layout & non-overlap audit passed at widths 1440, 1280, 768, 390, 375 and 320 in ${Date.now() - t0} ms`
+      `✓ Responsive UI layout & non-overlap audit passed at widths ${viewports.map(([, w]) => w).join(', ')} in ${Date.now() - t0} ms`
     );
   } finally {
     if (fs.existsSync(tmpHtmlPath)) fs.unlinkSync(tmpHtmlPath);
