@@ -77,7 +77,7 @@ window.addEventListener('load', () => {
     document.body.style.width = targetW + 'px';
     window.dispatchEvent(new Event('resize'));
   }
-  setTimeout(() => {
+  setTimeout(async () => {
     const ctrl = window.atlasApp;
     const rectOf = (sel) => {
       const el = document.querySelector(sel);
@@ -140,6 +140,25 @@ window.addEventListener('load', () => {
         const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return Boolean(hit && hit.closest('#act-user-location'));
       })(),
+      mapFrame: rectOf('#viewport-frame'),
+      chronicle: rectOf('#chronicle-pane'),
+      camera: { ...ctrl.camera },
+      readingColors: (() => {
+        const style = getComputedStyle(document.documentElement);
+        return ['--bg-parchment', '--text-main', '--text-secondary', '--text-muted']
+          .map(name => style.getPropertyValue(name).trim());
+      })(),
+      eventPoint: ctrl.activeMilestone && ctrl.activeMilestone.anchorCoord ? (() => {
+        const coord = ctrl.activeMilestone.anchorCoord;
+        const p = new DOMPoint(...ctrl.projector.toScreen(...coord)).matrixTransform(ctrl.svg.getScreenCTM());
+        return { x: p.x, y: p.y };
+      })() : null,
+      anchorDistance: (() => {
+        const matrix = ctrl.svg.getScreenCTM();
+        const a = new DOMPoint(...ctrl.projector.toScreen(116.4, 39.9)).matrixTransform(matrix);
+        const b = new DOMPoint(...ctrl.projector.toScreen(118.8, 32.1)).matrixTransform(matrix);
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      })(),
     });
 
     const states = {};
@@ -189,6 +208,46 @@ window.addEventListener('load', () => {
       legendToggle.click();
     }
 
+    if (targetW <= 900) {
+      ctrl.jumpToYear(1415);
+      await new Promise(resolve => setTimeout(resolve, 300));
+      states.sheetBefore = snapshotState();
+      document.querySelector('#act-mobile-chronicle').click();
+      await new Promise(resolve => setTimeout(resolve, 350));
+      states.sheetOpen = snapshotState();
+      document.querySelector('#act-mobile-chronicle').click();
+      await new Promise(resolve => setTimeout(resolve, 350));
+      states.sheetClosed = snapshotState();
+
+      ctrl.jumpToYear(1405);
+      await new Promise(resolve => setTimeout(resolve, 300));
+      const dynasty = ctrl.dynasties[ctrl.dynastyIdx];
+      const event = dynasty.milestones.find(m => m.year === 1405);
+      ctrl.openMilestoneBalloon(dynasty, event);
+      const mapRect = ctrl.svg.getBoundingClientRect();
+      const scale = Math.min(mapRect.width / ctrl.camera.w, mapRect.height / ctrl.camera.h);
+      const padY = (mapRect.height - ctrl.camera.h * scale) / 2;
+      const [x, y] = ctrl.projector.toScreen(...ctrl.activeMilestone.anchorCoord);
+      ctrl.camera.x = x - ctrl.camera.w / 2;
+      ctrl.camera.y = y - (mapRect.height * 0.8 - padY) / scale;
+      ctrl._applyCamera();
+      states.eventBefore = snapshotState();
+      ctrl.toggleMobileChronicle(true);
+      await new Promise(resolve => setTimeout(resolve, 350));
+      states.eventOpen = snapshotState();
+      ctrl.toggleMobileChronicle(false);
+      await new Promise(resolve => setTimeout(resolve, 300));
+      states.eventClosed = snapshotState();
+      ctrl.toggleMobileChronicle(true);
+      await new Promise(resolve => setTimeout(resolve, 300));
+      states.eventReopened = snapshotState();
+      ctrl.toggleMobileChronicle(false);
+    }
+
+    for (const theme of ['ink', 'lacquer', 'qinglv', 'modern']) {
+      ctrl._applyPref('theme', theme);
+      states['theme-' + theme] = snapshotState();
+    }
     const out = document.createElement('script');
     out.id = 'atlas-layout-probe-json';
     out.type = 'application/json';
@@ -239,7 +298,7 @@ function runViewportProbe(chromeBin, tmpHtmlPath, width, height) {
         '--hide-scrollbars',
         `--user-data-dir=${userDataDir}`,
         `--window-size=${width},${height}`,
-        '--virtual-time-budget=1500',
+        '--virtual-time-budget=5000',
         '--dump-dom',
         `file://${tmpHtmlPath}?audit_w=${width}&audit_h=${height}`,
       ],
@@ -254,8 +313,45 @@ function runViewportProbe(chromeBin, tmpHtmlPath, width, height) {
 }
 
 function verifyViewportStates(label, width, height, states) {
+  if (width <= 900) {
+    const before = states.sheetBefore;
+    for (const name of ['sheetOpen', 'sheetClosed']) {
+      const st = states[name];
+      assert(Math.abs(st.mapFrame.height - before.mapFrame.height) <= 1,
+        `${label} ${name}: opening events must not resize the map (${before.mapFrame.height} → ${st.mapFrame.height})`);
+      assert(Math.abs(st.anchorDistance - before.anchorDistance) <= 1,
+        `${label} ${name}: event panel changed the screen distance between geographic anchors`);
+      assert(st.locationButtonHit, `${label} ${name}: event panel covers map controls`);
+    }
+    assert(states.sheetOpen.chronicle.height > before.chronicle.height + 80,
+      `${label}: expanded events must provide reading space`);
+    const opened = states.eventOpen;
+    assert(opened.eventPoint, `${label}: opening the chronicle must retain the selected event`);
+    assert(opened.eventPoint.y >= opened.searchBox.bottom + 8 && opened.eventPoint.y <= opened.mapKey.top - 8,
+      `${label}: selected event must clear the sheet and floating controls (${JSON.stringify(opened.eventPoint)})`);
+    assert(Math.abs(opened.anchorDistance - states.eventBefore.anchorDistance) <= 1,
+      `${label}: revealing an obscured event must pan without scaling`);
+    for (const name of ['eventClosed', 'eventReopened']) {
+      assert(Math.abs(states[name].camera.x - opened.camera.x) < 0.01 && Math.abs(states[name].camera.y - opened.camera.y) < 0.01,
+        `${label}: ${name} must not move an already visible event`);
+    }
+  }
   for (const [stateName, st] of Object.entries(states)) {
     const ctx = `${label} (${width}×${height}) [${stateName}]`;
+    if (stateName.startsWith('theme-')) {
+      const luminance = hex => {
+        const channels = hex.slice(1).match(/../g).map(c => {
+          const v = parseInt(c, 16) / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      const [bg, ...text] = st.readingColors.map(luminance);
+      for (const fg of text) {
+        const ratio = (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
+        assert(ratio >= 4.5, `${ctx}: reading text contrast ${ratio.toFixed(2)} must reach 4.5:1`);
+      }
+    }
     assert(st.track && st.track.width > 100 && st.track.height >= 26, `${ctx}: #scrubber-track invalid rect ${JSON.stringify(st.track)}`);
     assert(st.edgeStart && st.edgeEnd, `${ctx}: missing timeline edge handles`);
 

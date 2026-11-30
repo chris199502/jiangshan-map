@@ -59,7 +59,8 @@
 
 ## 界面风格
 
-- 本站提供四套界面：宣纸水墨（`ink`，默认）、朱漆金笺（`lacquer`）、青绿山水（`qinglv`）和现代简约（`modern`）。入口在 `#more-popover` 底部的“界面风格”组，桌面和手机通用。只改颜色、边框、阴影、圆角和装饰，不改文字、数据、疆域配色或布局尺寸；按钮用圆润造型（胶囊或圆角），不用直角。上游的朱红浅底色由各主题的 `--tint-*` 变量重新着色。
+- 本站提供四套界面：宣纸水墨（`ink`，默认）、朱漆金笺（`lacquer`）、青绿山水（`qinglv`）和现代简约（`modern`）。入口在 `#more-popover` 底部的“界面风格”组，桌面和手机通用。四套采用低饱和的中性底色，以强调色和底色冷暖区分；地图保持原有海水、地形、疆域类别和事件标记色。主题只改颜色、边框、阴影、圆角和装饰，不改历史数据或布局尺寸。
+- 面板、次级表面和交互色分别由 `--surface-panel`、`--surface-raised`、`--accent-ui` / `--accent-on` 管理，公共主题规则统一使用这些变量。`--vermilion` 在界面上兼容上游强调色用法，但 `#atlas-svg` 单独保留地图的朱红和金色。正文、次要文字、弱化文字相对阅读背景均至少达到 4.5:1；`audit_layout.js` 在四套主题中检查此项。
 - 同一菜单还提供字体（随主题、宋体、黑体、楷体）、字重（常规、加粗）和字号（小、标准、大、特大）。四项偏好都登记在 `js/app.js` 的 `FORK_PREFS`，各自存为 `localStorage` 的 `jiangshan.<key>`，并写到 `html[data-<key>]`；`def` 是默认值，`index.html` 头部脚本的默认值须与之一致。加粗用细描边实现，不改字宽，地图标注不受影响。字号只缩放正文区块（史志、更新公告、对话框），工具栏和时间轴尺寸不变。楷体依赖系统字体，没有楷体的设备会退回宋体。
 - 存储不可用或值无效时回落到默认，不报错。`index.html` 开头的内联脚本在首帧前设置四个 `data-*`，启动后 `_initPrefs()` 再校验一次。
 - `css/fork_theme.css` 紧跟 `css/style.css` 加载，`?v=` 由 `scripts/sync_version.js` 维护。每条规则都写在某个 `html[data-<key>="<选项>"]` 下，只有菜单本身的样式（`.pref-pop-*`、`.theme-pop-*`、`.more-pop-heading`）不限定作用域。字体、字重、字号的默认值不写规则；字体规则放在主题之后，以便覆盖主题自带的字体栈。
@@ -67,6 +68,13 @@
 - 新增主题：在 `FORK_PREFS` 的 `theme.options` 加一项 `{ key, zh, en }`，在 `css/fork_theme.css` 加 `html[data-theme="<key>"]` 变量块（含 `--tint-*`）和对应规则，以及 `.theme-pop-swatch[data-swatch="<key>"]` 色块。改默认值时同时改 `def` 和 `index.html` 内联脚本。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_themes.cjs`。
 - `scripts/validate_themes.cjs` 检查内联脚本与启动的默认值、存储读写、无效值回落、选择后更新 `data-*` 与 `aria-checked`、简繁英文案，并静态检查 CSS 的作用域、未登记的选项、没有规则的选项，以及上述状态写法。
 - 合并上游时，`css/fork_theme.css` 和 `scripts/validate_themes.cjs` 只属于本仓库，不要用上游覆盖或删除；保留 `index.html` 的内联脚本与样式链接、`js/app.js` 中的偏好代码以及 `sync_version.js` 里的 `css/fork_theme.css`。上游改了被主题覆盖的选择器（如 `#nav-bar`、`#scrubber-dock`、`.feedback-dialog`）时，用浏览器检查四套主题在 1440px、390px、320px 下的效果。`audit_layout.js` 以默认设置运行。
+
+## 手机事件面板
+
+- 900px 及以下，`#chronicle-pane` 以绝对定位覆盖工作区底部，摘要和展开状态均不参与地图的网格尺寸计算。展开高度为工作区的 40%，最高 310px；内容在面板内滚动，标题和收起按钮保持可见。桌面仍为侧栏。
+- `ResizeObserver` 将面板实际高度写入工作区的 `--mobile-chronicle-height`，图例与定位控件据此避让，适配事件摘要、距离行和文字变化。不要恢复通过 `grid-template-rows` 挤压地图的实现。
+- 展开保留 `activeMilestone`。`_revealChronicleEvent()` 仅对当前地图内、被面板或控件遮住的事件点做必要的纵向平移，不改变缩放；已经可见或用户主动移出地图的事件不抢回镜头，收起也不恢复旧相机位置。`_mobileMapVisibleBand()` 将面板纳入自动取景的可见范围。
+- `scripts/audit_layout.js` 通过真实浏览器检查开关面板前后地图容器尺寸、两处地理锚点的屏幕距离、事件点避让、收起及重新打开时的相机稳定性和地图控件可点击性。同步上游时保留这些行为检查。
 
 ## 手动同步上游
 

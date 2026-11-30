@@ -3760,7 +3760,7 @@ html[lang="en"] .genealogy-list li {
   }
   #workspace-body.is-mobile-chronicle-open {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr min(50vh, 310px);
+    grid-template-rows: 1fr auto;
   }
   #workspace-body.is-pane-collapsed {
     grid-template-columns: 1fr;
@@ -5347,9 +5347,27 @@ html[lang="en"] #act-toggle-pane .tp-label {
 
 @media (max-width: 900px) {
   #workspace-body {
+    position: relative;
     grid-template-columns: 1fr;
     grid-template-rows: 1fr auto;
-    transition: grid-template-rows 0.22s ease;
+    transition: none;
+  }
+
+  #chronicle-pane {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 8;
+    max-height: 40%;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    background: var(--bg-parchment);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -3px 14px rgba(43, 38, 34, 0.1);
+  }
+
+  #workspace-body #map-key,
+  #workspace-body #canvas-br-dock {
+    bottom: calc(var(--mobile-chronicle-height, 0px) + 8px);
   }
 
   #workspace-body.is-pane-collapsed:not(.is-mobile-chronicle-open),
@@ -5372,10 +5390,11 @@ html[lang="en"] #act-toggle-pane .tp-label {
 
   #workspace-body.is-mobile-chronicle-open {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr min(50vh, 310px);
+    grid-template-rows: 1fr auto;
   }
 
   #workspace-body.is-mobile-chronicle-open #chronicle-pane {
+    height: min(40%, 310px);
     width: auto;
     opacity: 1;
     pointer-events: auto;

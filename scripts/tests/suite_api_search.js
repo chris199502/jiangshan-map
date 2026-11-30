@@ -1853,6 +1853,8 @@ async function runApiSearchSuite(ctx) {
   ctrl.closeMilestoneBalloon = () => {};
   ctrl.closeGenealogyCard = () => {};
   ctrl._updateScaleBar = () => {};
+  // Camera geometry is exercised in audit_layout.js; this fixture has no SVG DOM.
+  ctrl._revealChronicleEvent = () => {};
   ctrl.paneCollapsed = true;
   ctrl.mobileChronicleOpen = false;
   ctrl._isMobileViewport = () => true;
@@ -1885,6 +1887,7 @@ async function runApiSearchSuite(ctx) {
   delete ctrl.closeMilestoneBalloon;
   delete ctrl.closeGenealogyCard;
   delete ctrl._updateScaleBar;
+  delete ctrl._revealChronicleEvent;
 
   // CUJ 22a: Symmetric 3-Person Chronicle Matching (Li Bai × Du Fu × Gao Shi, Cao Cao × Liu Bei × Sun Quan), Monarch Remote-Dispatch Guard & Semicolon Multi-Route Inspect
   {
@@ -2125,6 +2128,7 @@ async function runApiSearchSuite(ctx) {
     const prevScale = ctrl._updateScaleBar;
     const prevCloseGen = ctrl.closeGenealogyCard;
     const prevCloseBalloon = ctrl.closeMilestoneBalloon;
+    const prevRevealEvent = ctrl._revealChronicleEvent;
     const prevHighlight = ctrl._highlightCurrentMilestone;
     const prevSyncSource = ctrl._syncMilestoneSource;
     const prevSvgNode = ctrl._svgNode;
@@ -2146,6 +2150,7 @@ async function runApiSearchSuite(ctx) {
     ctrl._positionMilestoneBalloon = () => {};
     ctrl._updateScaleBar = () => {};
     ctrl.closeGenealogyCard = () => {};
+    ctrl._revealChronicleEvent = () => {};
     ctrl.activePerson = null;
     ctrl.activePolity = null;
     ctrl.challenge = null;
@@ -2206,6 +2211,7 @@ async function runApiSearchSuite(ctx) {
     ctrl._updateScaleBar = prevScale;
     ctrl.closeGenealogyCard = prevCloseGen;
     ctrl.closeMilestoneBalloon = prevCloseBalloon;
+    ctrl._revealChronicleEvent = prevRevealEvent;
     ctrl._highlightCurrentMilestone = prevHighlight;
     if (prevSyncSource) ctrl._syncMilestoneSource = prevSyncSource;
     else delete ctrl._syncMilestoneSource;

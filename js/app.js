@@ -5503,10 +5503,7 @@
         const cy = (minY + maxY) * 0.5;
         this._animateCameraTo({ x: cx - w * 0.5, y: cy - h * (top + band * 0.5), w, h });
       };
-      // Measure only after a just-toggled bottom sheet has finished resizing the map.
-      const wait = 260 - (Date.now() - (this._mobileSheetToggledAt || 0));
-      if (wait > 0 && typeof setTimeout === 'function') setTimeout(fit, wait);
-      else fit();
+      fit();
     }
 
     // [top, bottom] fractions of the map height left visible by the mobile floating chrome.
@@ -5520,6 +5517,11 @@
         if (lr.height > 0 && lr.top > svgRect.top + svgRect.height * 0.35 && lr.top < svgRect.bottom) {
           bottom = Math.min(bottom, (lr.top - svgRect.top - 8) / svgRect.height);
         }
+      }
+      const pane = this._id('chronicle-pane');
+      if (pane && typeof pane.getBoundingClientRect === 'function') {
+        const pr = pane.getBoundingClientRect();
+        if (pr.height > 0) bottom = Math.min(bottom, (pr.top - svgRect.top - 16) / svgRect.height);
       }
       return [top, Math.max(top + 0.3, bottom)];
     }
@@ -8919,12 +8921,32 @@
       }, 240);
     }
 
+    _revealChronicleEvent() {
+      const coord = this.activeMilestone && this.activeMilestone.anchorCoord;
+      if (!coord || !this._isMobileViewport()) return;
+      const rect = this._getUnscaledSvgRect();
+      const pane = this._id('chronicle-pane').getBoundingClientRect();
+      const search = this._id('map-search-box').getBoundingClientRect();
+      const legend = this.mapKey.getBoundingClientRect();
+      const controls = this._id('canvas-br-dock').getBoundingClientRect();
+      const [sx, sy] = this.projector.toScreen(...coord);
+      const scale = Math.min(rect.width / this.camera.w, rect.height / this.camera.h);
+      const px = rect.left + (rect.width - this.camera.w * scale) / 2 + (sx - this.camera.x) * scale;
+      const py = rect.top + (rect.height - this.camera.h * scale) / 2 + (sy - this.camera.y) * scale;
+      // A point already outside the map was panned away by the reader; don't recall it.
+      if (px < rect.left || px > rect.right || py < rect.top || py > rect.bottom) return;
+      const top = search.bottom + 16;
+      const bottom = Math.max(top, pane.top - Math.max(legend.height, controls.height) - 24);
+      const dy = py - Math.max(top, Math.min(bottom, py));
+      if (Math.abs(dy) < 0.5) return;
+      this.camera.y += dy / scale;
+      this._applyCamera();
+    }
+
     toggleMobileChronicle(force) {
       const wasOpen = Boolean(this.mobileChronicleOpen);
       this.mobileChronicleOpen =
         force !== undefined ? force : !this.mobileChronicleOpen;
-      // The sheet is a grid row, so toggling it resizes the map over a 0.22s transition.
-      if (wasOpen !== this.mobileChronicleOpen) this._mobileSheetToggledAt = Date.now();
       const cur = this.dynasties[this.dynastyIdx];
       if (this.mobileChronicleOpen) {
         if (this.paneCollapsed) {
@@ -8932,7 +8954,6 @@
           const bodyEl = this._id('workspace-body');
           if (bodyEl) bodyEl.classList.remove('is-pane-collapsed');
         }
-        this.closeMilestoneBalloon();
         this.closeGenealogyCard();
         if (this.challenge && this._isMobileViewport()) {
           this.stopChallenge(true);
@@ -8954,11 +8975,12 @@
         if (pane && activeIdx > 0) {
           this._scrollCurrentMilestoneIntoView(pane, activeIdx, 'instant');
         }
-      } else if (!this.mobileChronicleOpen && cur && typeof this._syncAutoMilestoneBalloon === 'function') {
+      } else if (!this.mobileChronicleOpen && !this.activeMilestone && cur && typeof this._syncAutoMilestoneBalloon === 'function') {
         this._syncAutoMilestoneBalloon(cur);
       }
       this._updateMobileChronicleBtn(cur);
       this._syncTogglePaneButton();
+      if (this.mobileChronicleOpen && !wasOpen) this._revealChronicleEvent();
       setTimeout(() => {
         if (pane && !this.mobileChronicleOpen) {
           pane.scrollTop = 0;
@@ -12460,6 +12482,12 @@
           this._scrubberRailWidth = 0;
         });
         this._cameraResizeObserver.observe(this.svg);
+        const chroniclePane = this._id('chronicle-pane');
+        this._chronicleResizeObserver = new ResizeObserver(() => {
+          const height = this._isMobileViewport() ? chroniclePane.getBoundingClientRect().height : 0;
+          this._id('workspace-body').style.setProperty('--mobile-chronicle-height', `${height}px`);
+        });
+        this._chronicleResizeObserver.observe(chroniclePane);
       }
     }
 
