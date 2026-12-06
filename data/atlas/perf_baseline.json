@@ -1,27 +1,27 @@
 {
-  "maxSyncScriptsGzipBytes": 375096,
-  "syncScriptsGzipBytes": 364856,
+  "maxSyncScriptsGzipBytes": 365291,
+  "syncScriptsGzipBytes": 358893,
   "scripts": {
-    "js/china_geo_data.js": 50954,
-    "js/atlas_boot.js": 25006,
-    "js/map_data.js": 89190,
-    "js/lore_core.js": 40409,
-    "js/app.js": 121101,
-    "js/atlas_search.js": 16601,
-    "js/atlas_api.js": 21595
+    "js/china_geo_data.js": 50682,
+    "js/atlas_boot.js": 24497,
+    "js/map_data.js": 90063,
+    "js/lore_core.js": 37005,
+    "js/app.js": 118491,
+    "js/atlas_search.js": 16603,
+    "js/atlas_api.js": 21552
   },
   "lazy": {
-    "js/atlas_snapshots.js": 858588,
-    "js/i18n_dict.js": 151448,
-    "js/lore_detail.js": 243526,
-    "js/event_pinyin.js": 60328,
-    "js/zh_hant.js": 19861,
-    "js/atlas_quiz.js": 11492,
-    "js/quiz_poster.js": 10070,
-    "js/atlas_narrator.js": 6094,
-    "js/milestone_sources.js": 1958,
-    "js/atlas_person.js": 27384,
-    "js/atlas_genealogy.js": 16015,
-    "js/atlas_feedback.js": 6566
+    "js/atlas_snapshots.js": 849663,
+    "js/i18n_dict.js": 152705,
+    "js/lore_detail.js": 265358,
+    "js/event_pinyin.js": 65118,
+    "js/zh_hant.js": 19670,
+    "js/atlas_quiz.js": 12074,
+    "js/quiz_poster.js": 11551,
+    "js/atlas_narrator.js": 6078,
+    "js/milestone_sources.js": 1959,
+    "js/atlas_person.js": 28098,
+    "js/atlas_genealogy.js": 16190,
+    "js/atlas_feedback.js": 6553
   }
 }

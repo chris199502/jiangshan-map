@@ -57,6 +57,11 @@
 - 涉及文件：`js/atlas_updates.js`（启动空闲后懒加载）、`js/app.js`（`_ensureUpdates()`、入口与 Esc 关闭、文案）、`index.html`、`css/style.css`（`.updates-btn`、`.upd-*`，弹窗外框沿用 `.feedback-modal`）、`scripts/sync_version.js`（`data-v-updates`）、`scripts/validate_update_notes.cjs`。上游测试里原 `#act-github-star`、`#lnk-more-github` 的断言已改为新 id。
 - **每次合并上游都要在 `UPDATE_NOTES` 顶部新增一条。** 合并后运行 `node scripts/validate_update_notes.cjs --draft` 列出本次带进来的上游提交，据此撰写；把 `commit` 设为本次合并的上游提交。之后运行 `node scripts/sync_version.js` 和 `node scripts/validate_update_notes.cjs`。在完整 Git 历史中，若最新的 “Merge upstream ...” 合并缺少对应条目，该检查会失败；CI 的 checkout 设置了 `fetch-depth: 0` 拉取完整历史，因此 CI 也会执行这项检查；历史不完整时只跑行为检查并打印跳过提示。
 
+## 上游防套壳提示
+
+- 上游 v1.6.0 在 `index.html` 开头加入 `#atlas-wrapper-guard`：拦截小程序套壳和未带 `?embed=1` 的跨域 iframe，并在非官方域名上显示不可关闭的“第三方镜像”提示条。
+- 本站把自己的域名 `history.sensor.dpdns.org` 加入该脚本的 `OFFICIAL_HOSTS`，因此本站不显示提示条；套壳和 iframe 拦截保持上游行为。合并上游时保留这一行；更换域名时同步修改这里和 `deploy/Caddyfile`。
+
 ## 界面风格
 
 - 本站提供四套界面：宣纸水墨（`ink`，默认）、朱漆金笺（`lacquer`）、青绿山水（`qinglv`）和现代简约（`modern`）。入口在 `#more-popover` 底部的“界面风格”组，桌面和手机通用。四套采用低饱和的中性底色，以强调色和底色冷暖区分；地图保持原有海水、地形、疆域类别和事件标记色。主题只改颜色、边框、阴影、圆角和装饰，不改历史数据或布局尺寸。

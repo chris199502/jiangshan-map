@@ -3,7 +3,7 @@
  * Real-Browser Responsive UI Geometry & Non-Overlap Audit for Jiangshan Atlas (江山时序)
  * Zero external npm dependencies — uses headless Chrome/Chromium (--dump-dom) across
  * Desktop (1280×800), Tablet (768×1024), and Mobile (375×812) viewports to verify:
- *   1. Timeline edge handles (#timeline-start / #timeline-end) & crop masks align with #scrubber-track
+ *   1. Timeline track stays inset >=14px from mobile screen edges
  *   2. Year/Era bubble (#scrubber-Bubble) stays visible, within viewport, and aligned at zoomed edges
  *   3. Mobile 2-row timeline header has zero overlap between playback controls, era bubble, and stepper
  *   4. Floating HUD controls (#nav-bar, #map-search-box, #map-key, #canvas-br-dock, #scrubber-dock)
@@ -115,8 +115,6 @@ window.addEventListener('load', () => {
       yearStepper: rectOf('.year-stepper'),
       track: rectOf('#scrubber-track'),
       viewport: rectOf('#scrubber-viewport'),
-      edgeStart: rectOf('#timeline-start'),
-      edgeEnd: rectOf('#timeline-end'),
       bubble: rectOf('#scrubber-Bubble'),
       yearsAgo: rectOf('#bubble-years-ago'),
       eraStrip: rectOf('#era-strip'),
@@ -124,10 +122,8 @@ window.addEventListener('load', () => {
       pageWidth: document.documentElement.scrollWidth,
       pageViewportWidth: window.innerWidth,
       yearsAgoText: document.querySelector('#bubble-years-ago').textContent,
-      timelineEndText: document.querySelector('#timeline-end').getAttribute('aria-valuetext'),
-      expectedEndText: ctrl.formatYear(ctrl._progressToYear(ctrl._scrubberView.end)),
       handle: rectOf('#scrubber-handle'),
-      timelineStartText: document.querySelector('#timeline-start').getAttribute('aria-valuetext'),
+      viewSpan: ctrl._scrubberView.end - ctrl._scrubberView.start,
       clippedRulerLabels: (() => {
         const vp = document.querySelector('#scrubber-viewport').getBoundingClientRect();
         return Array.from(document.querySelectorAll('#scrubber-ruler-ticks .ruler-label'))
@@ -361,7 +357,6 @@ function verifyViewportStates(label, width, height, states) {
       }
     }
     assert(st.track && st.track.width > 100 && st.track.height >= 26, `${ctx}: #scrubber-track invalid rect ${JSON.stringify(st.track)}`);
-    assert(st.edgeStart && st.edgeEnd, `${ctx}: missing timeline edge handles`);
 
     if (!st.cameraMoved) {
       assert(st.resetButton.width === 0 && st.resetButton.height === 0, `${ctx}: hidden reset button must not leave an empty slot in grouped map controls`);
@@ -375,7 +370,6 @@ function verifyViewportStates(label, width, height, states) {
     assert(st.yearsAgo.bottom < st.track.top, `${ctx}: years-ago line must clear the timeline`);
     assert(st.yearsAgoText === '距今 ' + (new Date().getFullYear() - st.year - (st.year < 0 ? 1 : 0)) + ' 年', `${ctx}: years-ago line must follow the selected year`);
 
-    assert(st.timelineEndText.startsWith(st.expectedEndText + ' ('), `${ctx}: right trim handle describes the wrong year (${st.timelineEndText} vs ${st.expectedEndText})`);
     const handleX = (st.handle.left + st.handle.right) / 2;
     assert(handleX >= st.viewport.left - 3 && handleX <= st.viewport.right + 3, `${ctx}: timeline thumb (${handleX}) is outside the visible ruler (${st.viewport.left}..${st.viewport.right})`);
     assert(st.clippedRulerLabels.length === 0, `${ctx}: ruler labels cut by the visible edges: ${st.clippedRulerLabels.join(', ')}`);
@@ -383,18 +377,10 @@ function verifyViewportStates(label, width, height, states) {
       assert(st.locationButtonHit, `${ctx}: the expanded legend covers #act-user-location`);
     }
     if (width <= 640 && stateName === 'cropThenJump') {
-      assert(/\(1×\)$/.test(st.timelineStartText), `${ctx}: a crop from another dynasty carried over (${st.timelineStartText})`);
+      assert(Math.abs(st.viewSpan - 1) < 1e-6, `${ctx}: a zoom from another dynasty carried over (span ${st.viewSpan})`);
     }
 
-    // 1. Edge handles must wrap #scrubber-track vertically with 2px top/bottom lip
-    for (const [edgeName, edge] of [['#timeline-start', st.edgeStart], ['#timeline-end', st.edgeEnd]]) {
-      assert(
-        Math.abs(edge.top - (st.track.top - 2)) <= 1.5 && Math.abs(edge.bottom - (st.track.bottom + 2)) <= 1.5,
-        `${ctx}: ${edgeName} (${edge.top}..${edge.bottom}) is misaligned with #scrubber-track (${st.track.top}..${st.track.bottom})`
-      );
-    }
-
-    // 2. #scrubber-Bubble must always be visible and within horizontal viewport bounds
+    // 1. #scrubber-Bubble must always be visible and within horizontal viewport bounds
     assert(
       st.bubble && st.bubble.visibility === 'visible' && st.bubble.width >= 48 && st.bubble.height >= 14,
       `${ctx}: #scrubber-Bubble must remain visible, got ${JSON.stringify(st.bubble)}`
@@ -416,8 +402,8 @@ function verifyViewportStates(label, width, height, states) {
         `${ctx}: mobile #scrubber-Bubble (${JSON.stringify(st.bubble)}) overlaps .year-stepper (${JSON.stringify(st.yearStepper)})`
       );
       assert(
-        st.edgeStart.left >= 14 && st.edgeEnd.right <= width - 14,
-        `${ctx}: mobile timeline edge handles (${st.edgeStart.left}..${st.edgeEnd.right}) sit too close to screen edge (< 14px)`
+        st.viewport.left >= 14 && st.viewport.right <= width - 14,
+        `${ctx}: mobile #scrubber-viewport (${st.viewport.left}..${st.viewport.right}) sits too close to screen edge (< 14px)`
       );
     } else {
       // A zoomed track extends beyond its viewport; the bubble stays at the visible edge.

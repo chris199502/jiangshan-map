@@ -14,6 +14,37 @@
   // Newest first. id = fork merge date; commit = short sha of the upstream commit merged.
   const UPDATE_NOTES = [
     {
+      id: '2026-12-05',
+      upstream: 'v1.6.0',
+      commit: 'f39db79',
+      items: [
+        {
+          zh: '时间轴两端的裁剪柄改为缩放：电脑上用滚轮放大，手机上长按时间轴放大，松手复原。',
+          en: 'The timeline\'s trim handles give way to zoom: scroll the wheel on a computer, or press and hold the timeline on a phone and release to zoom back out.',
+        },
+        {
+          zh: '手机上点年份气泡即可直接输入年份，并可切换公元前和公元。',
+          en: 'On phones, tap the year bubble to type a year directly and switch between BCE and CE.',
+        },
+        {
+          zh: '电脑上新增地图标注工具，可用画笔、标记和文字在地图上做笔记。',
+          en: 'A new map annotation tool on computers lets you draw, drop markers and write notes on the map.',
+        },
+        {
+          zh: '事件说明里的历史人物可以点开，查看生平卡片；补充上百位人物传记，新增杜甫、霍去病、徐霞客的行迹。',
+          en: 'Historical figures in event notes now open a biography card; over a hundred biographies were added, plus journeys for Du Fu, Huo Qubing and Xu Xiake.',
+        },
+        {
+          zh: '新增“关于”和“使用指南”页面，入口在更多菜单。',
+          en: 'New About and Guide pages, reachable from the More menu.',
+        },
+        {
+          zh: '战国、秦汉、东晋十六国、隋唐、五代、宋、元、明、清的疆域边界重新校准，并新增清明上河图文物线和多条科技文化事件。',
+          en: 'Borders were realigned for the Warring States, Qin-Han, Eastern Jin, Sui-Tang, Five Dynasties, Song, Yuan, Ming and Qing, with a new Qingming Scroll relic track and more science and culture events.',
+        },
+      ],
+    },
+    {
       id: '2026-11-29',
       upstream: 'v1.5.0',
       commit: '97fe1cd',

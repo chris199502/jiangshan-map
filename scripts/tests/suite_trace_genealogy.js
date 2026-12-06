@@ -285,23 +285,29 @@ async function runTraceGenealogySuite(ctx) {
       mockLoreEl.innerHTML.includes('洞庭湖口 · 江湖锁钥'),
     `Expected #genealogy-lore at Yueyang to render curated city lore banner, got ${mockLoreEl.innerHTML}`
   );
+  assert(
+    !mockSubEl.innerHTML.includes('°E') && !mockSubEl.innerHTML.includes('°N'),
+    `Expected named city #genealogy-sub to omit raw coordinates, got ${mockSubEl.innerHTML}`
+  );
   const tangRowHtml = mockTimelineItems[9].innerHTML;
   const rocRowHtml = mockTimelineItems[16].innerHTML;
   const prcRowHtml = mockTimelineItems[17].innerHTML;
   assert(
-    tangRowHtml.includes('邻近古城：岳州（即此地）') &&
+    tangRowHtml.includes('古城：岳州') &&
+      !tangRowHtml.includes('（即此地）') &&
       tangRowHtml.includes('开元四年张说谪守岳州，始建岳阳楼'),
-    `Expected Tang row at Yueyang to surface per-dynasty settlement remark 开元四年张说谪守岳州，始建岳阳楼, got ${tangRowHtml}`
+    `Expected Tang row at Yueyang to surface 古城：岳州 and settlement remark 开元四年张说谪守岳州，始建岳阳楼, got ${tangRowHtml}`
   );
   assert(
-    rocRowHtml.includes('中华民国') && rocRowHtml.includes('邻近古城：岳阳（即此地）'),
-    `Expected ROC row at Yueyang to resolve 邻近古城：岳阳（即此地）, got ${rocRowHtml}`
+    rocRowHtml.includes('中华民国') && rocRowHtml.includes('古城：岳阳'),
+    `Expected ROC row at Yueyang to resolve 古城：岳阳, got ${rocRowHtml}`
   );
   assert(
     prcRowHtml.includes('中华人民共和国') &&
       prcRowHtml.includes('湖南省 · 岳阳') &&
-      prcRowHtml.includes('现代城市：岳阳（即此地）'),
-    `Expected PRC row at Yueyang to display 湖南省 · 岳阳 and 现代城市：岳阳（即此地）, got ${prcRowHtml}`
+      prcRowHtml.includes('现代城市：岳阳') &&
+      !prcRowHtml.includes('（即此地）'),
+    `Expected PRC row at Yueyang to display 湖南省 · 岳阳 and 现代城市：岳阳, got ${prcRowHtml}`
   );
   ctrl.openGenealogyAt(112.24, 30.33, null, { fromYearSync: true });
   assert.strictEqual(mockTimelineItems.length, 18, 'Expected 18 rows at Jingzhou (江陵)');
@@ -319,10 +325,10 @@ async function runTraceGenealogySuite(ctx) {
     `Expected Qing row at Jingzhou not to show misleading 100 km neighbor 宜昌府, got ${jzQingHtml}`
   );
   assert(
-    jzRocHtml.includes('邻近古城：荆州（即此地）') &&
+    jzRocHtml.includes('古城：荆州') &&
       jzPrcHtml.includes('湖北省 · 荆州') &&
-      jzPrcHtml.includes('现代城市：荆州（即此地）'),
-    `Expected ROC and PRC rows at Jingzhou to resolve 荆州（即此地）, got ROC=${jzRocHtml} PRC=${jzPrcHtml}`
+      jzPrcHtml.includes('现代城市：荆州'),
+    `Expected ROC and PRC rows at Jingzhou to resolve 荆州, got ROC=${jzRocHtml} PRC=${jzPrcHtml}`
   );
   ctrl.openGenealogyAt(113.38, 31.69, null, { fromYearSync: true });
   assert(
@@ -337,13 +343,22 @@ async function runTraceGenealogySuite(ctx) {
       mockLoreEl.innerHTML.includes('雄关形胜'),
     `Expected #genealogy-lore at Hangu Pass to render Strategic Pass banner, got ${mockLoreEl.innerHTML}`
   );
+  // Unnamed open-sea point still includes raw coordinates in #genealogy-sub
+  mockSubEl.innerHTML = '';
+  mockSubEl.textContent = '';
+  ctrl.openGenealogyAt(126.5, 29.5, null, { fromYearSync: true });
+  const unnamedSubText = mockSubEl.innerHTML || mockSubEl.textContent || '';
+  assert(
+    unnamedSubText.includes('126.50°E') && unnamedSubText.includes('29.50°N'),
+    `Expected unnamed open-sea point to retain raw coordinates in #genealogy-sub, got ${unnamedSubText}`
+  );
   // A site with one entry per name (江宁 → 天京 → 江宁, 承天府 → 台湾府) shows the entry on the map that year.
   const prevYearGen = ctrl.year;
   const prevDynastyIdxGen = ctrl.dynastyIdx;
   for (const [yr, lng, lat, shown, hidden] of [
-    [1860, 118.801, 32.061, '邻近古城：天京（即此地）', '邻近古城：江宁'],
+    [1860, 118.801, 32.061, '古城：天京', '古城：江宁'],
     [1870, 118.801, 32.061, '1864 年湘军攻克天京复置', '1853 年太平军攻占改称天京'],
-    [1670, 120.211, 23.001, '邻近古城：承天府（即此地）', '台湾府（即此地）'],
+    [1670, 120.211, 23.001, '古城：承天府', '古城：台湾府'],
   ]) {
     ctrl.year = yr;
     ctrl.dynastyIdx = ctrl._findDynastyIndex(yr);
@@ -1798,7 +1813,7 @@ async function runTraceGenealogySuite(ctx) {
       ['beisong', 1121, '方腊'],
       ['nansong', 1207, '开禧北伐'],
       ['nansong', 1247, '凉州会盟'],
-      ['yuan', 1368, '大都'],
+      ['ming', 1368, '大都'],
       ['ming', 1393, '蓝玉案'],
       ['ming', 1402, '靖难'],
       ['ming', 1626, '宁远大捷'],
@@ -1884,12 +1899,12 @@ async function runTraceGenealogySuite(ctx) {
     ctrl.locale = 'zh';
 
     const heroSpecs = [
-      ['huoqubing', [-123, -121, -121, -119, -117], 'Huo Qubing'],
+      ['huoqubing', [-123, -123, -121, -121, -121, -121, -119, -117], 'Huo Qubing'],
       ['simayi', [208, 228, 234, 238, 241, 249], 'Sima Yi'],
       ['yuefei', [1122, 1130, 1133, 1134, 1134, 1136, 1140, 1142], 'Yue'],
       ['xinqiji', [1161, 1162, 1180, 1188, 1196, 1205], 'Xin Qiji'],
-      ['wentianxiang', [1256, 1275, 1276, 1276, 1279, 1283], 'Wen Tianxiang'],
-      ['zuozongtang', [1852, 1864, 1866, 1873, 1876, 1878, 1880, 1885], 'Zuo Zongtang'],
+      ['wentianxiang', [1256, 1275, 1276, 1276, 1278, 1279, 1283], 'Wen Tianxiang'],
+      ['zuozongtang', [1852, 1864, 1866, 1872, 1873, 1876, 1878, 1880, 1885], 'Zuo Zongtang'],
     ];
     for (const [pKey, expYears, enName] of heroSpecs) {
       const prof = loreData.PERSON_PROFILES.find((p) => p.key === pKey);
@@ -1952,6 +1967,158 @@ async function runTraceGenealogySuite(ctx) {
       shLore && shLore.descZh.includes('会稽郡') && shLore.descZh.includes('华亭县') && shLore.descZh.includes('嘉兴府'),
       'Expected Shanghai CITY_LORE to document Kuaiji Commandery, Huating County, and Jiaxing Fu'
     );
+
+    // 38. Same-prefecture subordinate county retention & P0/P1 prefecture-level city event coverage
+    const tangD = dynasties.find((d) => d.key === 'tang');
+    const rocD = dynasties.find((d) => d.key === 'roc');
+    const hhCoord = [110.0, 27.55];
+    const hhTangEvs = ctrl._collectPlaceEventsForDynasty(
+      tangD,
+      hhCoord[0],
+      hhCoord[1],
+      ctrl._findNearestSettlement(tangD.settlements, hhCoord[0], hhCoord[1], 170)
+    );
+    const hhRocEvs = ctrl._collectPlaceEventsForDynasty(
+      rocD,
+      hhCoord[0],
+      hhCoord[1],
+      ctrl._findNearestSettlement(rocD.settlements, hhCoord[0], hhCoord[1], 170)
+    );
+    assert(
+      hhTangEvs.some((e) => e.year === 748) && hhRocEvs.some((e) => e.year === 1945),
+      `Expected Huaihua to retain same-prefecture subordinate-county events (748 Longbiao & 1945 Zhijiang), got tang=${JSON.stringify(hhTangEvs.map((e) => e.year))} roc=${JSON.stringify(hhRocEvs.map((e) => e.year))}`
+    );
+    const beisongD = dynasties.find((d) => d.key === 'beisong');
+    const yzBeisongEvs = ctrl._collectPlaceEventsForDynasty(
+      beisongD,
+      119.411,
+      32.391,
+      ctrl._findNearestSettlement(beisongD.settlements, 119.411, 32.391, 170)
+    );
+    assert(
+      !yzBeisongEvs.some((e) => (e.text || '').includes('梦溪笔谈')),
+      'Yangzhou must still exclude neighboring Zhenjiang events after same-prefecture fix'
+    );
+    const prcDyn = dynasties.find((d) => d.key === 'prc');
+    const requiredPrefectures = [
+      '兰州', '临汾', '保定', '合肥', '南宁', '济南', '哈尔滨', '呼和浩特', '岳阳', '南阳',
+      '张家口', '沧州', '唐山', '吉林', '齐齐哈尔', '丹东', '营口', '铁岭', '呼伦贝尔', '鄂尔多斯',
+      '泰州', '宣城', '三明', '萍乡', '鹰潭', '东营',
+      '信阳', '恩施', '湘西', '梅州', '汕尾', '百色',
+      '自贡', '雅安', '甘孜', '巴中', '安顺', '毕节', '黔东南',
+      '丽江', '昭通', '西双版纳', '德宏', '昌都', '海西', '安康',
+      '阿克苏', '巴音郭楞', '塔城', '克拉玛依', '台中',
+    ];
+    for (const cityName of requiredPrefectures) {
+      const s = (prcDyn.settlements || []).find((x) => x.modern === cityName || x.ancient === cityName);
+      assert(s, `Missing PRC settlement for ${cityName}`);
+      let total = 0;
+      for (const d of dynasties) {
+        const near = ctrl._findNearestSettlement(d.settlements, s.coord[0], s.coord[1], 170);
+        total += ctrl._collectPlaceEventsForDynasty(d, s.coord[0], s.coord[1], near).length;
+      }
+      assert(total >= 1, `Expected ${cityName} to match >= 1 historical event, got ${total}`);
+    }
+    for (const loreCity of ['兰州', '临汾', '保定']) {
+      const cl = (loreData.CITY_LORE || []).find((c) => c.modern === loreCity);
+      assert(
+        cl && cl.tagZh && cl.tagEn && cl.descZh && cl.descEn,
+        `Expected complete bilingual CITY_LORE entry for ${loreCity}`
+      );
+    }
+  }
+
+  // Mobile Place Genealogy suspend/restore when opening an event balloon from a genealogy card
+  {
+    const prevInnerWidth = sandbox.window.innerWidth;
+    const prevIdFn = ctrl._id;
+    const prevOpenGenealogy = ctrl._openGenealogy;
+    const tangD = dynasties.find((d) => d.key === 'tang');
+    const tangMs = tangD && tangD.milestones && tangD.milestones.find((m) => m.year === 755);
+    assert(tangD && tangMs, 'Expected tang:755 milestone for mobile genealogy restore test');
+
+    let cardHidden = false;
+    const mockGenCard = {
+      classList: {
+        add(c) {
+          if (c === 'is-hidden') cardHidden = true;
+        },
+        remove(c) {
+          if (c === 'is-hidden') cardHidden = false;
+        },
+        contains(c) {
+          return c === 'is-hidden' ? cardHidden : false;
+        },
+        toggle() {},
+      },
+    };
+    const mockGenBody = { scrollTop: 0 };
+    const restoredCalls = [];
+    try {
+      sandbox.window.innerWidth = 375;
+      ctrl._id = (id) => {
+        if (id === 'genealogy-card') return mockGenCard;
+        if (id === 'genealogy-body') return mockGenBody;
+        return prevIdFn.call(ctrl, id);
+      };
+      ctrl.jumpToYear(741);
+      const stubReturnPerson = { labelZh: '杜甫', labelEn: 'Du Fu', profile: { zh: '杜甫', en: 'Du Fu' }, eventIdx: 2 };
+      ctrl.activeTrace = [108.94, 34.27];
+      ctrl.activeTraceLabel = '长安';
+      ctrl.genealogyEventsOnly = true;
+      ctrl.activeReturnPerson = stubReturnPerson;
+      cardHidden = false;
+
+      ctrl._openGenealogy = (lng, lat, label, opts) => {
+        restoredCalls.push({ lng, lat, label, opts });
+        ctrl.activeTrace = [lng, lat];
+        ctrl.activeTraceLabel = label || '';
+        ctrl.genealogyEventsOnly = Boolean(opts && opts.eventsOnly);
+        ctrl.activeReturnPerson = (opts && opts.returnPerson) || null;
+        cardHidden = false;
+        if (opts && typeof opts.restoreScrollTop === 'number') {
+          mockGenBody.scrollTop = opts.restoreScrollTop;
+        }
+      };
+
+      const suspended = {
+        lng: 108.94,
+        lat: 34.27,
+        label: '长安',
+        returnPerson: stubReturnPerson,
+        eventsOnly: true,
+        scrollTop: 215,
+      };
+      ctrl.openMilestoneBalloon(tangD, tangMs, { suspendedGenealogy: suspended });
+      assert.strictEqual(ctrl.activeTrace, null, 'Mobile openMilestoneBalloon should close genealogy card');
+      assert.strictEqual(cardHidden, true, 'Mobile openMilestoneBalloon should hide genealogy card');
+      assert(
+        ctrl._suspendedGenealogy && ctrl._suspendedGenealogy.scrollTop === 215,
+        'Mobile openMilestoneBalloon should preserve suspendedGenealogy state'
+      );
+
+      ctrl.closeMilestoneBalloon({ userDismiss: true });
+      assert.strictEqual(restoredCalls.length, 1, 'User dismissing balloon must restore suspended genealogy card');
+      assert.strictEqual(restoredCalls[0].label, '长安');
+      assert.strictEqual(restoredCalls[0].opts.eventsOnly, true);
+      assert.strictEqual(restoredCalls[0].opts.restoreScrollTop, 215);
+      assert.strictEqual(restoredCalls[0].opts.returnPerson, stubReturnPerson);
+      assert.strictEqual(mockGenBody.scrollTop, 215);
+      assert.strictEqual(ctrl._suspendedGenealogy, null, '_suspendedGenealogy must clear after restore');
+
+      // Non-user close (e.g., timeline scrub or opening another view) must NOT resurrect the card
+      cardHidden = false;
+      ctrl.openMilestoneBalloon(tangD, tangMs, { suspendedGenealogy: suspended });
+      ctrl.closeMilestoneBalloon();
+      assert.strictEqual(restoredCalls.length, 1, 'Non-user closeMilestoneBalloon must not restore genealogy card');
+      assert.strictEqual(ctrl._suspendedGenealogy, null, 'Non-user closeMilestoneBalloon must clear suspended state');
+    } finally {
+      ctrl._id = prevIdFn;
+      ctrl._openGenealogy = prevOpenGenealogy;
+      sandbox.window.innerWidth = prevInnerWidth;
+      ctrl.closeMilestoneBalloon();
+      ctrl.closeGenealogyCard();
+    }
   }
 
 }

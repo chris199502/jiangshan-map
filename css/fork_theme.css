@@ -507,13 +507,6 @@ html[data-theme="modern"] #scrubber-handle {
   box-shadow: 0 0 0 2px var(--surface-panel);
 }
 
-html[data-theme="ink"] .timeline-edge::before,
-html[data-theme="lacquer"] .timeline-edge::before,
-html[data-theme="qinglv"] .timeline-edge::before,
-html[data-theme="modern"] .timeline-edge::before {
-  background: var(--accent-ui);
-}
-
 html[data-theme="ink"] .feedback-modal,
 html[data-theme="lacquer"] .feedback-modal,
 html[data-theme="qinglv"] .feedback-modal,

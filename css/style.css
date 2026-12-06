@@ -155,7 +155,8 @@ h2 {
   display: none;
 }
 
-.challenge-trigger-btn.is-active {
+.challenge-trigger-btn.is-active,
+.annotate-trigger-btn.is-active {
   background: #fff !important;
   color: var(--vermilion) !important;
   border-color: var(--vermilion) !important;
@@ -413,6 +414,12 @@ h2 {
   align-items: center;
   gap: 9px;
   padding: 8px 12px 8px 10px;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
   border-radius: 8px;
   text-decoration: none;
   color: var(--text-main);
@@ -1596,12 +1603,52 @@ html.deeplink-boot #inp-year {
   visibility: hidden;
 }
 
+#milestone-balloon .ep-person,
+#mobile-peek-text .ep-person {
+  display: inline;
+  padding: 0 1px 0.5px;
+  margin: 0 0.5px;
+  border: none;
+  border-bottom: 1.25px dashed rgba(181, 69, 47, 0.52);
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+#milestone-balloon .ep-person:active,
+#mobile-peek-text .ep-person:active {
+  background: rgba(181, 69, 47, 0.14);
+  color: var(--vermilion);
+}
+
+#milestone-balloon .ep-person:focus-visible,
+#mobile-peek-text .ep-person:focus-visible {
+  outline: 1.5px solid var(--vermilion);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+@media (hover: hover) {
+  #milestone-balloon .ep-person:hover,
+  #mobile-peek-text .ep-person:hover {
+    color: var(--vermilion);
+    background: rgba(181, 69, 47, 0.10);
+    border-bottom-style: solid;
+    border-bottom-color: var(--vermilion);
+  }
+}
+
 /* Trace Place / Genealogy Card */
 #genealogy-card {
   position: absolute;
   top: 14px;
   right: 14px;
-  width: 336px;
+  width: 360px;
   max-height: calc(100% - 64px);
   display: flex;
   flex-direction: column;
@@ -1679,6 +1726,10 @@ html.deeplink-boot #inp-year {
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.genealogy-sub.is-actions-only {
+  justify-content: flex-end;
 }
 
 .gen-filter-pill {
@@ -2491,7 +2542,8 @@ html[lang="en"] #gesture-guide {
 #gesture-guide.is-dismissed,
 #viewport-frame.has-active-genealogy #gesture-guide,
 #viewport-frame.has-active-journey #gesture-guide,
-#viewport-frame.has-active-challenge #gesture-guide {
+#viewport-frame.has-active-challenge #gesture-guide,
+#viewport-frame.has-active-annotate #gesture-guide {
   opacity: 0;
   transform: translateY(-4px);
 }
@@ -2987,9 +3039,22 @@ html[lang="en"] .topic-inline-link {
   padding-top: 4px;
 }
 
+.disclaimer-about-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.disclaimer-about-link:hover {
+  color: var(--vermilion);
+}
+
 /* Bottom Scrubber Timeline */
 #scrubber-dock {
   --scrubber-surface: rgba(235, 228, 214, 0.9);
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -3103,6 +3168,9 @@ html[lang="en"] .topic-inline-link {
   position: relative;
   padding-top: 44px;
   min-width: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* The rail reserves 22px extra above the track for the years-ago line; shift
@@ -3142,164 +3210,6 @@ html[lang="en"] .topic-inline-link {
   transform: translateX(-100%);
 }
 
-/* iPhone Photos style edge trim handles directly on the main timeline */
-.timeline-crop-mask {
-  position: absolute;
-  top: 44px;
-  height: 34px;
-  background: rgba(37, 30, 24, 0.46);
-  backdrop-filter: grayscale(0.65);
-  pointer-events: none;
-  z-index: 6;
-  display: none;
-}
-
-#scrubber-rail-wrap.is-cropping .timeline-crop-mask {
-  display: block;
-}
-
-#timeline-crop-mask-left {
-  left: 0;
-  border-radius: 8px 0 0 8px;
-}
-
-#timeline-crop-mask-right {
-  right: 0;
-  border-radius: 0 8px 8px 0;
-}
-
-.timeline-edge {
-  position: absolute;
-  top: 42px;
-  height: 38px;
-  width: 18px;
-  cursor: ew-resize;
-  z-index: 8;
-  touch-action: none;
-  user-select: none;
-  outline: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.timeline-edge-start {
-  left: -8px;
-}
-
-.timeline-edge-end {
-  right: -8px;
-}
-
-.timeline-edge::before {
-  content: '';
-  width: 10px;
-  height: 38px;
-  background: #5a4a3a;
-  border: 1.5px solid rgba(247, 240, 226, 0.92);
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.26);
-  transition: background 0.14s, transform 0.14s, box-shadow 0.14s;
-}
-
-.timeline-edge-start::before {
-  border-radius: 7px 2px 2px 7px;
-}
-
-.timeline-edge-end::before {
-  border-radius: 2px 7px 7px 2px;
-}
-
-.timeline-edge::after {
-  content: '';
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  width: 1.5px;
-  border-radius: 1px;
-  background: rgba(247, 240, 226, 0.9);
-}
-
-.timeline-edge:hover::before,
-.timeline-edge.is-active::before,
-#scrubber-viewport.is-zoomed ~ .timeline-edge::before {
-  background: var(--vermilion);
-}
-
-.timeline-edge:hover::before,
-.timeline-edge.is-active::before {
-  transform: scaleX(1.12);
-}
-
-#scrubber-dock.is-challenge-locked .timeline-edge {
-  pointer-events: none;
-  opacity: 0.35;
-}
-
-@media (max-width: 900px) {
-  .timeline-crop-mask {
-    top: 44px;
-    height: 30px;
-  }
-  .timeline-edge {
-    top: 42px;
-    height: 34px;
-    width: 24px;
-  }
-  .timeline-edge-start {
-    left: -11px;
-  }
-  .timeline-edge-end {
-    right: -11px;
-  }
-  .timeline-edge::before {
-    height: 34px;
-  }
-}
-
-@media (max-width: 640px) {
-  .timeline-crop-mask {
-    top: 39px;
-    height: 28px;
-  }
-  #timeline-crop-mask-left {
-    left: 8px;
-  }
-  #timeline-crop-mask-right {
-    right: 8px;
-  }
-  .timeline-edge {
-    top: 37px;
-    height: 32px;
-    width: 28px;
-  }
-  .timeline-edge-start {
-    left: 6px;
-    justify-content: flex-start;
-  }
-  .timeline-edge-end {
-    right: 6px;
-    justify-content: flex-end;
-  }
-  .timeline-edge::before {
-    height: 32px;
-  }
-  .timeline-edge::after {
-    top: 8px;
-    bottom: 8px;
-  }
-  .timeline-edge-start::after {
-    left: 4.25px;
-  }
-  .timeline-edge-end::after {
-    right: 4.25px;
-  }
-}
-
-html.is-embed .timeline-edge,
-html.is-embed .timeline-crop-mask {
-  display: none !important;
-}
-
 #scrubber-Bubble {
   position: absolute;
   top: 0;
@@ -3335,6 +3245,21 @@ html.is-embed .timeline-crop-mask {
   border-bottom: 0;
 }
 
+.bubble-edit-ico,
+.mobile-year-editor {
+  display: none;
+}
+
+#scrubber-viewport.is-zoomed #scrubber-ticks span.is-zoom-tick {
+  color: #6b5e50;
+  font-weight: 600;
+  font-size: 9.5px;
+}
+
+#scrubber-viewport.is-zoomed .band-cell.is-active {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 250, 240, 0.58);
+}
+
 #scrubber-track {
   position: relative;
   height: 34px;
@@ -3343,6 +3268,8 @@ html.is-embed .timeline-crop-mask {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
   outline: none;
   min-width: 0;
@@ -3350,6 +3277,18 @@ html.is-embed .timeline-crop-mask {
 
 #scrubber-track:focus-visible {
   box-shadow: 0 0 0 3px rgba(181, 69, 47, 0.25);
+}
+
+/* Touch: a taller invisible scrub target (about 45px) without changing the band itself. */
+@media (pointer: coarse) {
+  #scrubber-track::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -5px;
+    bottom: -12px;
+  }
 }
 
 #dynasty-bands {
@@ -3380,16 +3319,6 @@ html.is-embed .timeline-crop-mask {
 
 .band-cell:last-child {
   border-right: none;
-}
-
-/* English band names are long enough to run under the timeline edge handles. Push the first/last
-   labels toward the inner side instead of centering them; widths and label fitting are unchanged. */
-html[lang="en"] .band-cell:first-child {
-  justify-content: flex-end;
-}
-
-html[lang="en"] .band-cell:last-child {
-  justify-content: flex-start;
 }
 
 .band-cell:hover {
@@ -3870,14 +3799,22 @@ html[lang="en"] .genealogy-list li {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1;
     border: 1px solid var(--hairline);
     background: rgba(255, 255, 255, 0.72);
     color: var(--text-secondary);
+  }
+  #genealogy-card .icon-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
   }
   .gen-expand-btn.is-active {
     background: var(--vermilion);
@@ -3885,8 +3822,10 @@ html[lang="en"] .genealogy-list li {
     color: #fffaf2;
   }
   .genealogy-tag {
-    font-size: 9.8px;
-    line-height: 1.15;
+    display: none;
+  }
+  #genealogy-card.is-person-step #genealogy-lore {
+    display: none;
   }
   .genealogy-title {
     font-size: 15px;
@@ -4135,7 +4074,7 @@ html[lang="en"] .genealogy-list li {
   #scrubber-rail-wrap {
     grid-column: 1 / -1;
     grid-row: 2;
-    padding: 0 8px;
+    padding: 0 11px;
     box-sizing: border-box;
     width: 100%;
   }
@@ -4183,15 +4122,141 @@ html[lang="en"] .genealogy-list li {
     margin: 0 auto;
     transform: none !important;
     font-size: 10.5px;
-    padding: 2.5px 7px;
+    padding: 2.5px 7px 2.5px 8.5px;
     border-radius: 999px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: inline-grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    align-items: center;
+    column-gap: 5px;
+    border: 1px solid rgba(255, 250, 240, 0.24);
+    box-shadow: 0 2px 7px rgba(24, 18, 12, 0.26);
     pointer-events: auto;
     cursor: pointer;
+    overflow: hidden;
+  }
+  #scrubber-Bubble #bubble-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bubble-edit-ico {
+    display: block;
+    flex-shrink: 0;
+    opacity: 0.82;
+  }
+  /* Fork: the years-ago line spans both columns under the year and the edit icon */
+  #scrubber-Bubble #bubble-years-ago {
+    grid-column: 1 / -1;
+  }
+  html.is-embed .bubble-edit-ico,
+  #scrubber-dock.is-challenge-locked .bubble-edit-ico {
+    display: none;
+  }
+  html.is-embed #scrubber-Bubble,
+  #scrubber-dock.is-challenge-locked #scrubber-Bubble {
+    pointer-events: none;
+    cursor: default;
   }
   #scrubber-Bubble::after {
     display: none;
+  }
+  #scrubber-dock.is-mobile-year-editing .playback-controls-group,
+  #scrubber-dock.is-mobile-year-editing .year-stepper,
+  #scrubber-dock.is-mobile-year-editing #scrubber-Bubble {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #mobile-year-editor:not(.is-hidden) {
+    position: absolute;
+    top: 6px;
+    left: 10px;
+    right: 10px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 4px;
+    border-radius: 8px;
+    background: rgba(251, 248, 241, 0.98);
+    border: 1px solid rgba(181, 69, 47, 0.42);
+    box-shadow: 0 2px 10px rgba(43, 38, 34, 0.14);
+    z-index: 15;
+    box-sizing: border-box;
+  }
+  .mye-era-toggle {
+    flex: none;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(43, 38, 34, 0.16);
+    background: #f1e9da;
+    color: #2b2622;
+    font-family: var(--serif-stack);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mye-input-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: #fff;
+    border: 1px solid rgba(43, 38, 34, 0.22);
+  }
+  #inp-mobile-year {
+    width: 100%;
+    min-width: 0;
+    height: 20px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: var(--serif-stack);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 700;
+    color: #2b2622;
+    font-variant-numeric: tabular-nums;
+  }
+  .mye-unit {
+    font-size: 11px;
+    color: #7a7066;
+    flex: none;
+  }
+  .mye-go {
+    flex: none;
+    height: 22px;
+    padding: 0 11px;
+    border-radius: 6px;
+    border: none;
+    background: var(--vermilion);
+    color: #fffaf2;
+    font-family: var(--sans-stack);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mye-close {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid rgba(43, 38, 34, 0.14);
+    background: transparent;
+    color: #6b6156;
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
   }
   #tick-present {
     left: auto !important;
@@ -5621,10 +5686,7 @@ html[lang="en"] #act-toggle-pane .tp-label {
   }
 
   #workspace-body:not(.is-mobile-chronicle-open) #chronicle-pane.has-mobile-peek .mobile-peek-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: block;
     box-sizing: border-box;
     padding: 3.5px 8px;
     background: rgba(255, 253, 248, 0.78);
@@ -5634,6 +5696,7 @@ html[lang="en"] #act-toggle-pane .tp-label {
     line-height: 1.38;
     font-weight: 500;
     color: #241c15;
+    overflow-wrap: break-word;
     cursor: pointer;
   }
 
@@ -6156,11 +6219,17 @@ html[lang="en"] #act-toggle-pane .tp-label {
 }
 
 .genealogy-list li.person-ev-row {
-  grid-template-columns: 78px 1fr;
+  grid-template-columns: 86px 1fr;
+  border-left: 3px solid transparent;
+}
+
+.genealogy-list li.person-ev-row.is-current {
+  border-left-color: var(--vermilion);
+  background: linear-gradient(90deg, rgba(168, 56, 36, 0.08), rgba(168, 56, 36, 0.015));
 }
 
 html[lang="en"] .genealogy-list li.person-ev-row {
-  grid-template-columns: 94px 1fr;
+  grid-template-columns: 104px 1fr;
 }
 
 .person-era-col {
@@ -6204,6 +6273,19 @@ html[lang="en"] .genealogy-list li.person-ev-row {
   flex-shrink: 0;
 }
 
+.person-ev-row:not(.is-current) .person-place-btn {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.person-ev-row:hover .person-place-btn,
+.person-ev-row:focus-within .person-place-btn,
+.person-ev-row.is-current .person-place-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .person-ev-copy {
   margin-top: 2px;
   font-family: var(--serif-stack);
@@ -6233,11 +6315,44 @@ html[lang="en"] .genealogy-list li.person-ev-row {
 .genealogy-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   margin-top: 8px;
   padding-top: 4px;
   border-top: 1px solid var(--hairline);
+}
+
+.gen-foot-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  font-family: var(--serif-stack);
+  font-size: 12.5px;
+  line-height: 1.3;
+  cursor: pointer;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.gen-foot-play svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+
+.gen-foot-play:hover,
+.gen-foot-play.is-playing {
+  color: var(--vermilion);
+}
+
+.gen-foot-play:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 .gen-foot-next {
@@ -6273,15 +6388,13 @@ html[lang="en"] .genealogy-list li.person-ev-row {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
-@media (min-width: 901px) {
-  #viewport-frame.has-active-person #genealogy-card {
-    width: 406px;
-  }
-}
 
 @media (max-width: 900px) {
   #viewport-frame.has-active-person #genealogy-card:not(.is-sheet-expanded) {
     max-height: min(50%, 360px);
+  }
+  .person-ev-row:not(.is-current) .person-place-btn {
+    display: none;
   }
 }
 
@@ -6345,51 +6458,12 @@ html[lang="en"] .genealogy-list li.person-ev-row {
   gap: 5px;
 }
 
-.mp-title-solo {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.mp-title-solo:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .mp-title-dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 0 0 0 1.5px rgba(255, 250, 242, 0.92);
-}
-
-.mp-title-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-left: -1px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(90, 74, 58, 0.1);
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
-  transition: all 0.14s;
-}
-
-.mp-title-remove:hover {
-  background: rgba(181, 69, 47, 0.16);
-  color: var(--vermilion);
 }
 
 .mp-title-sep {
@@ -6880,6 +6954,57 @@ span.story-inline-person {
   pointer-events: none;
 }
 
+.jn-num.is-stack-pill-num {
+  font-size: 7.3px;
+  letter-spacing: -0.02em;
+}
+
+.jn-stack-cur-pill {
+  fill: #fbf4eb;
+  stroke: currentColor;
+  stroke-width: 1.45px;
+  filter: drop-shadow(0 1.2px 2.8px rgba(122, 28, 20, 0.28));
+}
+
+.jn-stack-cur-dot {
+  fill: currentColor;
+  stroke: none;
+  pointer-events: none;
+}
+
+.journey-node.is-current .jn-num.is-stack-cur-active {
+  fill: #fffaf2;
+  font-size: 7.8px;
+}
+
+.journey-node.is-current .jn-num.is-stack-cur-peer {
+  fill: currentColor;
+  opacity: 0.72;
+  font-size: 7.3px;
+}
+
+.jn-stack-count-bg {
+  fill: #fbf4eb;
+  stroke: currentColor;
+  stroke-width: 0.95px;
+  pointer-events: none;
+}
+
+.journey-node.is-current .jn-stack-count-bg {
+  fill: #fffaf2;
+  stroke: currentColor;
+}
+
+.jn-stack-count-txt {
+  font-family: var(--sans-stack);
+  font-size: 6.1px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: currentColor;
+  pointer-events: none;
+}
+
 /* Multi-Person Co-Lifespan Ruler, Encounter Links & Simultaneous Peer Pins */
 .mp-span-chart {
   display: flex;
@@ -6961,25 +7086,9 @@ html[lang="en"] .mp-lore-lbl {
   margin-right: 3.5px;
 }
 
-.mp-inline-link {
-  appearance: none;
-  border: none;
-  background: none;
-  padding: 0 1px;
-  margin: 0;
-  font: inherit;
+.mp-meet-stop {
   font-weight: 600;
   color: #5c3d28;
-  text-decoration: underline;
-  text-decoration-color: rgba(126, 76, 48, 0.34);
-  text-underline-offset: 2.5px;
-  cursor: pointer;
-  transition: color 0.14s ease, text-decoration-color 0.14s ease;
-}
-
-.mp-inline-link:hover {
-  color: var(--vermilion);
-  text-decoration-color: var(--vermilion);
 }
 
 .mp-dot-sep {
@@ -7623,3 +7732,548 @@ html[lang="en"] .mp-lore-lbl {
     padding: 9px 14px;
   }
 }
+
+/* Anti-wrapper guard overlay (unauthorized mini-program / non-embed cross-origin iframe)
+   and non-dismissible provenance banner (unofficial mirror hosts). */
+html.is-wrapper-blocked #atlas-shell {
+  display: none !important;
+}
+
+#wrapper-guard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    radial-gradient(1000px 520px at 20% -10%, rgba(255, 250, 240, 0.92), transparent 60%),
+    radial-gradient(800px 480px at 110% 110%, rgba(214, 224, 222, 0.65), transparent 60%),
+    var(--bg-parchment);
+  color: var(--text-main);
+}
+
+#wrapper-guard-overlay .guard-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px 24px 24px;
+  background: rgba(252, 248, 240, 0.96);
+  border: 1px solid var(--hairline);
+  border-radius: var(--corner-radius);
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+
+#wrapper-guard-overlay .guard-seal {
+  display: inline-block;
+  padding: 3px 10px;
+  margin-bottom: 14px;
+  border: 1.5px solid var(--vermilion);
+  border-radius: 4px;
+  color: var(--vermilion);
+  font-family: var(--serif-stack);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+#wrapper-guard-overlay .guard-title {
+  margin: 0 0 10px;
+  font-family: var(--serif-stack);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+
+#wrapper-guard-overlay .guard-desc {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+#wrapper-guard-overlay .guard-url {
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  background: var(--bg-parchment);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text-main);
+  word-break: break-all;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+#wrapper-guard-overlay .guard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+#wrapper-guard-overlay .guard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#wrapper-guard-overlay .guard-btn-primary {
+  border: 1px solid var(--vermilion);
+  background: var(--vermilion);
+  color: #fffaf4;
+}
+
+#wrapper-guard-overlay .guard-btn-primary:hover,
+#wrapper-guard-overlay .guard-btn-primary:focus-visible {
+  background: #983623;
+  border-color: #983623;
+}
+
+#wrapper-guard-overlay .guard-btn-secondary {
+  border: 1px solid var(--hairline);
+  background: #fffcf6;
+  color: var(--text-main);
+}
+
+#wrapper-guard-overlay .guard-btn-secondary:hover,
+#wrapper-guard-overlay .guard-btn-secondary:focus-visible {
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+}
+
+#wrapper-guard-overlay .guard-btn.is-copied {
+  background: #2f6f4e;
+  border-color: #2f6f4e;
+  color: #fffaf4;
+}
+
+#wrapper-guard-overlay .guard-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+html.has-mirror-banner body {
+  display: flex;
+  flex-direction: column;
+}
+
+html.has-mirror-banner #atlas-shell {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
+#official-source-banner {
+  flex: 0 0 auto;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  background: #fdf2ee;
+  border-bottom: 1px solid rgba(181, 69, 47, 0.28);
+  color: #6b2416;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+#official-source-banner .mirror-banner-text {
+  font-weight: 500;
+  text-align: center;
+}
+
+#official-source-banner .mirror-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#official-source-banner .mirror-banner-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid rgba(181, 69, 47, 0.4);
+  border-radius: 999px;
+  background: #fffaf5;
+  color: var(--vermilion);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+#official-source-banner .mirror-banner-primary {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #fffaf4;
+}
+
+#official-source-banner .mirror-banner-btn.is-copied {
+  background: #2f6f4e;
+  border-color: #2f6f4e;
+  color: #fffaf4;
+}
+
+/* ---------------- Desktop Map Annotation (画笔与落签) ---------------- */
+@media (max-width: 900px), (hover: none), (pointer: coarse) {
+  .more-desktop-only,
+  #annotate-bar,
+  #annotate-marker-menu,
+  #annotate-pin-editor {
+    display: none !important;
+  }
+}
+
+#annotate-bar {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(248, 243, 233, 0.95);
+  border: 1px solid rgba(139, 108, 76, 0.34);
+  box-shadow: 0 6px 20px rgba(43, 38, 34, 0.14);
+  backdrop-filter: blur(8px);
+  font-family: var(--serif-stack);
+}
+
+#annotate-bar.is-hidden {
+  display: none;
+}
+
+.annot-tool-group,
+.annot-ink-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.annot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.annot-btn:hover:not(:disabled) {
+  background: rgba(181, 69, 47, 0.08);
+  color: var(--vermilion);
+}
+
+.annot-btn.is-active {
+  background: rgba(181, 69, 47, 0.13);
+  border-color: rgba(181, 69, 47, 0.36);
+  color: var(--vermilion);
+  font-weight: 600;
+}
+
+.annot-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.annot-caret {
+  font-size: 9px;
+  opacity: 0.72;
+  margin-left: 1px;
+}
+
+#annotate-marker-menu {
+  position: absolute;
+  z-index: 12;
+  min-width: 158px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(250, 246, 237, 0.97);
+  border: 1px solid rgba(139, 108, 76, 0.34);
+  box-shadow: 0 8px 24px rgba(36, 28, 20, 0.16);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--serif-stack);
+}
+
+#annotate-marker-menu.is-hidden {
+  display: none;
+}
+
+.annot-marker-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.annot-marker-opt:hover {
+  background: rgba(181, 69, 47, 0.08);
+  color: var(--vermilion);
+}
+
+.annot-marker-opt.is-selected {
+  background: rgba(181, 69, 47, 0.12);
+  color: var(--vermilion);
+}
+
+.annot-opt-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.annot-opt-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.annot-opt-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.annot-opt-check {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+}
+
+.annot-marker-opt.is-selected .annot-opt-check {
+  opacity: 1;
+}
+
+.annot-sep {
+  width: 0;
+  height: 16px;
+  border-left: 1px dashed rgba(139, 108, 76, 0.38);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.annot-swatch {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  margin: 0 2px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(250, 246, 237, 0.96);
+  background: var(--ink-color, #b5452f);
+  box-shadow: 0 0 0 1px rgba(43, 38, 34, 0.22);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.annot-swatch:hover {
+  transform: scale(1.1);
+}
+
+.annot-swatch.is-active {
+  box-shadow: 0 0 0 2px #faf6ed, 0 0 0 3.4px var(--ink-color, #b5452f);
+  transform: scale(1.06);
+}
+
+.annot-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.annot-close-btn:hover {
+  background: rgba(43, 38, 34, 0.08);
+  color: var(--text-main);
+}
+
+#annotate-pin-editor {
+  position: absolute;
+  z-index: 12;
+  width: 226px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(250, 246, 237, 0.97);
+  border: 1px solid rgba(181, 69, 47, 0.34);
+  box-shadow: 0 8px 24px rgba(36, 28, 20, 0.18);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#annotate-pin-editor.is-hidden {
+  display: none;
+}
+
+#annotate-pin-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text-main);
+  font-family: var(--serif-stack);
+  font-size: 12px;
+  line-height: 1.4;
+  min-height: 28px;
+  resize: none;
+  outline: none;
+}
+
+#annotate-pin-input:focus {
+  border-color: var(--vermilion);
+  background: #ffffff;
+}
+
+.annot-pin-ed-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.annot-ed-btn {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.annot-ed-btn.is-primary {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #fffaf4;
+}
+
+.annot-ed-btn.is-danger {
+  color: #8f2d1d;
+}
+
+.annot-ed-btn.is-danger:hover {
+  background: rgba(181, 69, 47, 0.1);
+  border-color: rgba(181, 69, 47, 0.35);
+}
+
+#atlas-svg.annot-mode-pen,
+#atlas-svg.annot-mode-pin {
+  cursor: crosshair;
+}
+
+#atlas-svg.annot-mode-text {
+  cursor: text;
+}
+
+#atlas-svg.annot-space-pan {
+  cursor: grab;
+}
+
+#atlas-svg.annot-space-pan.is-panning {
+  cursor: grabbing;
+}
+
+#grp-annotations .annot-stroke {
+  pointer-events: none;
+  opacity: 0.86;
+}
+
+#grp-annotations .annot-pin,
+#grp-annotations .annot-text {
+  cursor: grab;
+}
+
+#grp-annotations .annot-pin:active,
+#grp-annotations .annot-text:active {
+  cursor: grabbing;
+}
+
+#grp-annotations .annot-pin-num {
+  font-family: var(--serif-stack);
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #fffaf4;
+  pointer-events: none;
+}
+
+#grp-annotations .annot-pin-label-bg {
+  fill: rgba(250, 246, 237, 0.96);
+  stroke: rgba(43, 38, 34, 0.24);
+  stroke-width: 0.9;
+}
+
+#grp-annotations .annot-pin-label-text {
+  font-family: var(--serif-stack);
+  font-size: 11px;
+  font-weight: 600;
+  fill: #2c2620;
+  pointer-events: none;
+}
+
+#grp-annotations .annot-text-bg {
+  fill: rgba(250, 246, 237, 0.82);
+  stroke: rgba(43, 38, 34, 0.16);
+  stroke-width: 0.8;
+  stroke-dasharray: 2.5 2;
+}
+
+#grp-annotations .annot-text-body {
+  font-family: var(--serif-stack);
+  font-size: 12.5px;
+  font-weight: 600;
+  stroke: rgba(250, 246, 237, 0.92);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
