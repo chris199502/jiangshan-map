@@ -17,6 +17,16 @@
   class AtlasSearchMixin {
     // ---------------- Global Quick Search ----------------
     _searchPlaceholder(expanded = false) {
+      if (this._personCompare) {
+        if (this._personCompare.count === 1 && this._personCompare.anchorZh) {
+          return this.locale === 'en'
+            ? `Compare with ${this._personCompare.anchorEn} — type a name`
+            : this._zh(`与${this._personCompare.anchorZh}对比 · 输入人物名`);
+        }
+        return this.locale === 'en'
+          ? 'Add another person to compare'
+          : this._zh('再添一人对比 · 输入人物名');
+      }
       const isNarrow =
         typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 640;
       if (this.locale === 'en') {
@@ -47,7 +57,7 @@
       const out = [p.key, ...(p.aliases || [])].filter(Boolean);
       if (p.courtesyEn) {
         const roleRe =
-          /\b(general|marshal|minister|chancellor|historian|statesman|poet|master|author|founder|leader|commander|protector|adviser|strategist|admiral|commissioner|architect|governor|reformer|king|prince|lord|marquis|duke|instigator|recoverer|conqueror|empress\s+regnant)\b/i;
+          /\b(emperor|general|marshal|minister|chancellor|historian|statesman|poet|master|author|founder|leader|commander|protector|adviser|strategist|admiral|commissioner|architect|governor|reformer|king|prince|lord|marquis|duke|instigator|recoverer|conqueror|empress\s+regnant)\b/i;
         for (const seg of p.courtesyEn.split(/[,·/()]+/)) {
           const clean = seg.trim();
           if (clean.length >= 4 && !roleRe.test(clean)) out.push(clean);
@@ -56,7 +66,7 @@
       return out.map((a) => String(a).toLowerCase());
     }
 
-    _resolvePersonProfile(personOrQuery) {
+    _resolvePersonProfile(personOrQuery, { allowPartial = true } = {}) {
       if (!personOrQuery) return null;
       if (typeof personOrQuery === 'object' && personOrQuery.zh) return personOrQuery;
       const rawInput = String(personOrQuery).trim();
@@ -80,31 +90,41 @@
         );
       });
       if (exact) return exact;
-      const partial = profiles.find((p) => {
-        if (p.isStory) return false;
-        const aliases = this._personSearchAliases(p);
-        return (
-          p.zh.includes(raw) ||
-          (p.en && p.en.toLowerCase().includes(qLow)) ||
-          aliases.some((a) => a.includes(qLow))
-        );
-      });
-      if (partial) return partial;
+      const hasCjk = /[\u4e00-\u9fff]/.test(raw);
+      if (allowPartial && ((hasCjk && raw.length >= 2) || (!hasCjk && qLow.length >= 4))) {
+        const partial = profiles.find((p) => {
+          if (p.isStory) return false;
+          const aliases = this._personSearchAliases(p);
+          return (
+            (hasCjk && p.zh.includes(raw)) ||
+            (!hasCjk && p.en && p.en.toLowerCase().includes(qLow)) ||
+            aliases.some((a) => a.includes(qLow))
+          );
+        });
+        if (partial) return partial;
+      }
       // Dynamic fallback strictly for historical monarchs in CHINESE_ERA_SPANS / REGIONAL_ERA_TRACKS
+      const personalNames =
+        (typeof window !== 'undefined' &&
+          window.ATLAS_LORE_DATA &&
+          window.ATLAS_LORE_DATA.MONARCH_PERSONAL_NAMES) ||
+        {};
       const allSpans = [
         ...HistoricalAtlasController.CHINESE_ERA_SPANS,
         ...HistoricalAtlasController.REGIONAL_ERA_TRACKS.flatMap((t) => t.spans || []),
       ];
       const matchingSpans = allSpans.filter((sp) => {
-        if (!sp[3]) return false;
-        const mZh = sp[3];
+        const mZh = sp[3] || sp[1];
+        if (!mZh) return false;
         const shortM = mZh
-          .replace(/^(?:西|东|北|南|南朝|武周)/, '')
+          .replace(/^(?:南朝|武周|西|东|北|南)/, '')
           .replace(/^汉高帝$/, '汉高祖');
+        const pname = personalNames[mZh] || '';
         const mEn = (sp[4] || '').toLowerCase();
         return (
           mZh === raw ||
           shortM === raw ||
+          (pname && pname === raw) ||
           (qLow.length >= 4 && mEn && (mEn === qLow || fold(mEn) === qFold))
         );
       });
@@ -116,7 +136,7 @@
         mainIdx >= 0 && mainIdx + 1 < HistoricalAtlasController.CHINESE_ERA_SPANS.length
           ? HistoricalAtlasController.CHINESE_ERA_SPANS[mainIdx + 1][0] + 2
           : lastSpan[0] + 45;
-      const courtesyZh = matchingSpans[0][3];
+      const courtesyZh = matchingSpans[0][3] || matchingSpans[0][1];
       const courtesyEn = matchingSpans[0][4] || '';
       const adhoc = {
         key: `adhoc_${raw}`,
@@ -167,7 +187,7 @@
           const seen = new Set();
           const out = [];
           for (const part of parts) {
-            const p = this._resolvePersonProfile(part);
+            const p = this._resolvePersonProfile(part, { allowPartial: false });
             if (p && !seen.has(p.key)) {
               seen.add(p.key);
               out.push(p);
@@ -279,6 +299,7 @@
         'kangxi',
         'taiping',
         'jingnan',
+        'chibi',
         'maozedong',
         'zhangqian',
         'dufu',
@@ -296,7 +317,7 @@
         'libai,dufu,gaoshi': { events: 25, sameTime: 5, dynastyKey: 'tang' },
         'caocao,liubei,sunquan': { events: 38, sameTime: 8, dynastyKey: 'donghan' },
         'yanghu,duyu': { events: 10, sameTime: 2, dynastyKey: 'sanguo' },
-        'zhugeliang,simayi': { events: 16, sameTime: 3, dynastyKey: 'donghan' },
+        'zhugeliang,simayi': { events: 16, sameTime: 2, dynastyKey: 'donghan' },
         'zuti,liukun': { events: 9, sameTime: 1, dynastyKey: 'xijin' },
       };
       const pool = [];
@@ -474,16 +495,28 @@
         });
       }
 
-      // 0b. Map Pinpoint Quiz Mode (舆图寻址 · 古地名小试)
+      // 0b. Map Pinpoint & Era Guess Quiz Modes (舆图寻址 · 看图断代)
       entries.push({
         kind: 'quiz',
+        quizVariant: 'locate',
         dynasty: this.dynasties[2] || this.dynasties[0],
         year: null,
         titleZh: '舆图寻址 · 古地名小试',
-        subZh: '盲图标点历代名城与雄关 · 10题计分',
+        subZh: '盲图标点历代名城与雄关 · 5题计分',
         titleEn: 'Map Pinpoint · Ancient Place Quiz',
-        subEn: 'Pinpoint 10 ancient cities & strategic passes on the map',
+        subEn: 'Pinpoint 5 ancient cities & strategic passes on the map',
         keywords: '舆图寻址 古地名小试 挑战 猜地名 雅集 quiz pinpoint challenge game'.toLowerCase(),
+      });
+      entries.push({
+        kind: 'quiz',
+        quizVariant: 'era',
+        dynasty: this.dynasties[9] || this.dynasties[0],
+        year: null,
+        titleZh: '看图断代 · 舆图断年小试',
+        subZh: '观疆域分合与无字城点定年份 · 5题计分',
+        titleEn: 'Era Guess · Historical Map Timeline Quiz',
+        subEn: 'Inspect a blind historical map and pinpoint its year across 5 rounds',
+        keywords: '看图断代 舆图断年 猜年份 猜朝代 断代 挑战 雅集 era year quiz timeline game'.toLowerCase(),
       });
 
       // 0. Dynasties / Historical Periods
@@ -636,6 +669,61 @@
         });
       }
 
+      // 1d. Curated Transcontinental & Maritime Corridors (Silk Road / Maritime Silk Road)
+      const findCorrDyn = (k) =>
+        (this.dynasties || []).find((d) => d.key === k) || (this.dynasties || [])[0];
+      const silkCorridorItems = [
+        {
+          corridorGroup: 'silk_land',
+          span: [-121, 1400],
+          year: 742,
+          dynasty: findCorrDyn('tang'),
+          spanTagZh: '汉—明',
+          spanTagEn: 'Han–Ming',
+          titleZh: '陆上丝绸之路',
+          titleEn: 'Land Silk Road',
+          subZh: '长安 · 河西走廊 · 西域南北道（高亮路线与沿线节点）',
+          subEn: "Chang'an · Hexi Corridor · Tarim Routes",
+          aliases: [
+            '丝绸之路',
+            '陆上丝路',
+            '丝路',
+            '西域丝路',
+            'silk road',
+            'land silk road',
+            'hexi corridor',
+          ],
+        },
+        {
+          corridorGroup: 'silk_sea',
+          span: [618, 1433],
+          year: 1411,
+          dynasty: findCorrDyn('ming'),
+          spanTagZh: '唐—明',
+          spanTagEn: 'Tang–Ming',
+          titleZh: '海上丝绸之路',
+          titleEn: 'Maritime Silk Road',
+          subZh: '泉州 · 广州 · 占城 · 马六甲（高亮路线与港口节点）',
+          subEn: 'Quanzhou · Guangzhou · Champa · Malacca',
+          aliases: [
+            '海上丝路',
+            '海丝',
+            '海上丝绸之路',
+            '郑和航线',
+            '郑和下西洋航线',
+            'maritime silk road',
+            'sea silk road',
+          ],
+        },
+      ];
+      for (const sc of silkCorridorItems) {
+        entries.push({
+          kind: 'corridor',
+          ...sc,
+          keywords: `${sc.titleZh} ${sc.titleEn} ${sc.subZh} ${sc.subEn} ${sc.aliases.join(' ')} 古道 商路 航线 route`.toLowerCase(),
+        });
+      }
+
       // 2. Prefectures & Macro Regions across snapshots
       const seenAdmin = new Set();
       for (const d of this.dynasties) {
@@ -747,6 +835,8 @@
           if (landmark.pinyinKeys.length) {
             (existingEv.altPinyin ||= []).push(landmark);
           }
+          if (!existingEv.altEvents) existingEv.altEvents = [];
+          existingEv.altEvents.push(landmark);
           if (!existingEv.altTitlesZh) existingEv.altTitlesZh = [];
           existingEv.altTitlesZh.push(lm.zh);
           if (lm.en) {
@@ -779,13 +869,13 @@
       if (!str) return null;
       if (/^\d+$/.test(str)) return Number(str);
       if (str === '元') return 1;
-      const map = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
-      if (str.length === 1) return map[str] || null;
-      if (str.startsWith('十')) return 10 + (map[str.slice(1)] || 0);
-      if (str.endsWith('十')) return (map[str[0]] || 0) * 10;
-      const parts = str.split('十');
-      if (parts.length === 2) {
-        return (map[parts[0]] || 0) * 10 + (map[parts[1]] || 0);
+      const digits = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+      if (str === '十') return 10;
+      if (/^[一二三四五六七八九]$/.test(str)) return digits[str];
+      if (/^十[一二三四五六七八九]$/.test(str)) return 10 + digits[str[1]];
+      if (/^[一二三四五六七八九]十$/.test(str)) return digits[str[0]] * 10;
+      if (/^[一二三四五六七八九]十[一二三四五六七八九]$/.test(str)) {
+        return digits[str[0]] * 10 + digits[str[2]];
       }
       return null;
     }
@@ -800,18 +890,28 @@
         return this._compiledEraSpans;
       }
       const spans = HistoricalAtlasController.CHINESE_ERA_SPANS;
+      const personalNames =
+        (typeof window !== 'undefined' &&
+          window.ATLAS_LORE_DATA &&
+          window.ATLAS_LORE_DATA.MONARCH_PERSONAL_NAMES) ||
+        {};
       // [span, lastYear] for the reference track and every regional track, so regimes
       // like Northern Wei (太和十八年) are searchable alongside the reference eras.
+      const spanEndYear = (startY, nextStart) =>
+        startY < 0 && nextStart === 1 ? -1 : nextStart - 1;
       const rawEraSpans = [
-        ...spans.map((sp, idx) => [sp, idx + 1 < spans.length ? spans[idx + 1][0] - 1 : 1948]),
+        ...spans.map((sp, idx) => [sp, idx + 1 < spans.length ? spanEndYear(sp[0], spans[idx + 1][0]) : 1948]),
         ...HistoricalAtlasController.REGIONAL_ERA_TRACKS.flatMap((t) =>
-          t.spans.map((sp, idx) => [sp, idx + 1 < t.spans.length ? t.spans[idx + 1][0] - 1 : t.until])
+          t.spans.map((sp, idx) => [
+            sp,
+            idx + 1 < t.spans.length ? spanEndYear(sp[0], t.spans[idx + 1][0]) : t.until,
+          ])
         ),
       ];
       const compiled = rawEraSpans.map(([sp, endY]) => {
         const [startY, prefix, baseNum = 1, monarchZh = '', monarchEn = ''] = sp;
         const shortMonarch = monarchZh
-          .replace(/^(?:西|东|北|南|南朝|武周)/, '')
+          .replace(/^(?:南朝|武周|西|东|北|南)/, '')
           .replace(/^汉高帝$/, '汉高祖');
         const dynPfx = ERA_DYNASTY_PREFIXES.find((dp) => prefix.startsWith(dp)) || '';
         const eraOnly = dynPfx ? prefix.slice(dynPfx.length) : prefix;
@@ -836,6 +936,8 @@
         const eraPinyinLower =
           startY >= -140 && eraOnly ? this._eraNamePinyin(eraOnly).toLowerCase() : '';
         const eraPinyinFold = eraPinyinLower.replace(/'/g, '');
+        const monarchRaw = monarchZh || prefix;
+        const personalName = personalNames[monarchRaw] || '';
         return {
           sp,
           endY,
@@ -843,6 +945,8 @@
           prefix,
           baseNum,
           monarchZh,
+          monarchRaw,
+          personalName,
           shortMonarch,
           eraOnly,
           fullCombo,
@@ -897,20 +1001,33 @@
             score: 135,
           });
         }
+        return hits;
       }
 
-      const isYuanNian = /[元][年载]$/.test(trimmed);
       const q = trimmed.replace(/[年载]$/, '');
       if (!q) return hits;
+      const compiledSpans = this._getCompiledEraSpans();
+      const qCompact = q.replace(/[·\s]/g, '');
+      const isEraEndingYuan =
+        /[元][年载]$/.test(trimmed) &&
+        compiledSpans.some(
+          (c) =>
+            c.eraOnly.endsWith('元') &&
+            (c.eraOnly === qCompact ||
+              c.prefix === qCompact ||
+              c.fullCombo === qCompact ||
+              c.shortCombo === qCompact)
+        );
+      const isYuanNian = /[元][年载]$/.test(trimmed) && !isEraEndingYuan;
       const numMatch = isYuanNian
         ? [q, q.slice(0, -1), '元']
         : q.match(/^(.*?)([一二三四五六七八九十]+|\d+)$/);
       const prefixQ = (numMatch ? numMatch[1] : q).replace(/[·\s]/g, '');
       if (!prefixQ) return hits;
-      const qLower = trimmed.toLowerCase();
+      const yearNum = numMatch ? this._parseChineseNumber(numMatch[2]) : null;
+      const qLower = (yearNum !== null ? prefixQ : trimmed).toLowerCase();
       const isLatinQuery = qLower.length >= 3 && /[a-z]/i.test(qLower);
       const qFoldEra = isLatinQuery ? qLower.replace(/['’‘`\-_.\s]+/g, '') : '';
-      const yearNum = numMatch ? this._parseChineseNumber(numMatch[2]) : null;
       if (
         !directYrMatch &&
         yearNum === null &&
@@ -929,7 +1046,7 @@
         return at >= 0 && at + prefixQ.length > s.length - tailLen;
       };
 
-      for (const c of this._getCompiledEraSpans()) {
+      for (const c of compiledSpans) {
         const {
           sp,
           endY,
@@ -937,6 +1054,8 @@
           prefix,
           baseNum,
           monarchZh,
+          monarchRaw,
+          personalName,
           shortMonarch,
           eraOnly,
           fullCombo,
@@ -961,6 +1080,11 @@
           reachesTail(fullCombo, eraOnly.length) ||
           reachesTail(shortCombo, eraOnly.length) ||
           matchEraPinyin;
+        const matchPersonalName =
+          !matchEra &&
+          yearNum === null &&
+          Boolean(personalName) &&
+          (personalName === prefixQ || (prefixQ.length >= 3 && personalName.includes(prefixQ)));
         const matchMonarchOnly =
           !matchEra &&
           yearNum === null &&
@@ -968,10 +1092,11 @@
             (reachesTail(monarchZh, monarchTitleLen) ||
               reachesTail(shortMonarch, monarchTitleLen) ||
               (prefixQ === '汉高祖' && prefix === '汉高帝'))) ||
+            matchPersonalName ||
             (isLatinQuery && !enRegimeOnly && enSearchTarget.includes(qLower)));
 
         if (matchEra || matchMonarchOnly) {
-          const monarchDedupKey = monarchZh || monarchEnLower;
+          const monarchDedupKey = monarchRaw || monarchEnLower;
           if (matchMonarchOnly) {
             if (seenMonarchOnly.has(monarchDedupKey)) continue;
             seenMonarchOnly.add(monarchDedupKey);
@@ -984,20 +1109,26 @@
             seenMonarchOnly.add(monarchDedupKey);
           }
           const targetNum = yearNum !== null ? yearNum : baseNum;
-          const targetY = startY + (targetNum - baseNum);
-          if (targetY >= startY && targetY <= endY + 5) {
+          let targetY = startY + (targetNum - baseNum);
+          if (startY < 0 && targetY >= 0) targetY += 1;
+          const maxTargetY = endY < 0 && endY + 5 >= 0 ? endY + 6 : endY + 5;
+          if (targetY >= startY && targetY <= maxTargetY) {
             const dIdx = this._findDynastyIndex(targetY);
             const d = this.dynasties[dIdx];
             const label = this._formatSpanEraZh(sp, targetNum);
             // Regional tracks repeat some reference spans (e.g. Chen); list each era-year once.
             if (seenEraHit.has(`${targetY}|${label}`)) continue;
             seenEraHit.add(`${targetY}|${label}`);
-            const titleZh =
-              startY >= 1368 && startY < 1912 && monarchZh
+            const isPersonalHit =
+              matchPersonalName &&
+              !((monarchZh && (reachesTail(monarchZh, monarchTitleLen) || reachesTail(shortMonarch, monarchTitleLen))));
+            const titleZh = isPersonalHit
+              ? `${monarchRaw} · ${personalName}`
+              : startY >= 1368 && startY < 1912 && monarchZh
                 ? `${label} · ${monarchZh}`
                 : label;
-            const yrZh = targetY <= 0 ? `公元前${-targetY}年` : `公元 ${targetY} 年`;
-            const yrEn = targetY <= 0 ? `${-targetY} BCE` : `${targetY} CE`;
+            const yrZh = targetY <= 0 ? `公元前${-targetY || 1}年` : `公元 ${targetY} 年`;
+            const yrEn = targetY <= 0 ? `${-targetY || 1} BCE` : `${targetY} CE`;
             const labelEn = this._formatSpanEraEn(sp, targetNum);
             const isExplicitEraOrMonarch =
               yearNum !== null ||
@@ -1023,10 +1154,18 @@
               dynasty: d,
               year: targetY,
               titleZh,
-              subZh: yrZh,
+              subZh: isPersonalHit ? `${label}（${yrZh}）` : yrZh,
               titleEn: `${labelEn} (${yrEn})`,
               subEn: (this.enLocale.dynasties[d.key] && this.enLocale.dynasties[d.key].name) || d.title,
-              score: isExplicitEraOrMonarch ? 122 : isBareEraExact ? 94 : 88,
+              score: isPersonalHit
+                ? personalName === prefixQ
+                  ? 118
+                  : 96
+                : isExplicitEraOrMonarch
+                  ? 122
+                  : isBareEraExact
+                    ? 94
+                    : 88,
             });
           }
         }
@@ -1043,6 +1182,7 @@
         item.kind === 'city' ||
         item.kind === 'pass' ||
         item.kind === 'gazetteer' ||
+        item.kind === 'corridor' ||
         item.kind === 'prefecture' ||
         item.kind === 'region'
       ) {
@@ -1062,7 +1202,7 @@
       return resultCount < 12 && /^[a-z]{4,}$/.test(query);
     }
 
-    _queryQuickSearch(rawQuery) {
+    _queryQuickSearch(rawQuery, excludedPeople = null) {
       const rawTrim = rawQuery.trim();
       if (!rawTrim) return [];
       const normQ = /[\u4e00-\u9fff]/.test(rawTrim) ? this._toHans(rawTrim) : rawTrim;
@@ -1079,11 +1219,16 @@
       const index = this._ensureSearchIndex();
       if (!this._searchQueryMeta) this._searchQueryMeta = new WeakMap();
       const metaMap = this._searchQueryMeta;
-      const eraResults = this._matchEraResults(normQ);
+      const eraResults = excludedPeople ? [] : this._matchEraResults(normQ);
       const hasEraMatch = eraResults.length > 0;
       const results = [...eraResults];
+      const eligible = (item) =>
+        item.kind === 'person' && item.personProfile?.key &&
+        !item.personProfile.isStory && !item.personProfile.isRelic &&
+        !excludedPeople.has(item.personProfile.key);
 
       for (const item of index) {
+        if (excludedPeople && !eligible(item)) continue;
         let score = 0;
         let matchedAltZh = null;
         let matchedAltEn = null;
@@ -1220,10 +1365,20 @@
         if (score > 0) {
           let resItem = item;
           if (item.kind === 'event' && (matchedAltZh || matchedAltEn)) {
+            const matchedAltEv =
+              Array.isArray(item.altEvents) &&
+              item.altEvents.find(
+                (ae) =>
+                  (matchedAltZh && ae.titleZh === matchedAltZh) ||
+                  (matchedAltEn && ae.titleEn === matchedAltEn)
+              );
             resItem = {
               ...item,
-              titleZh: matchedAltZh || item.titleZh,
-              titleEn: matchedAltEn || item.titleEn,
+              milestone: matchedAltEv ? matchedAltEv.milestone : item.milestone,
+              titleZh: matchedAltEv ? matchedAltEv.titleZh : matchedAltZh || item.titleZh,
+              titleEn: matchedAltEv ? matchedAltEv.titleEn : matchedAltEn || item.titleEn,
+              subZh: matchedAltEv ? matchedAltEv.subZh : item.subZh,
+              subEn: matchedAltEv ? matchedAltEv.subEn : item.subEn,
             };
           } else if (
             item.kind === 'city' &&
@@ -1302,7 +1457,7 @@
       const canBeMultiPerson =
         /^[\u4e00-\u9fff·]{2,6}(?:\s+[\u4e00-\u9fff·]{2,6})+$/.test(normQ) ||
         /[,，;；×+、&]|\s+(?:vs\.?|and|with)\s+/i.test(normQ);
-      const multiProfiles = canBeMultiPerson ? this._resolvePersonProfiles(normQ) : [];
+      const multiProfiles = !excludedPeople && canBeMultiPerson ? this._resolvePersonProfiles(normQ) : [];
       if (multiProfiles.length >= 2) {
         if (typeof this._buildPersonTracksAndEvents === 'function') {
           const st = this._buildPersonTracksAndEvents(multiProfiles);
@@ -1332,8 +1487,8 @@
       }
 
       // Finish legacy ranking before pinyin candidates can affect bucket quotas or deduplication.
-      const ranked = this._rankQuickSearchResults(results);
-      if (!window.ATLAS_EVENT_PINYIN || !this._canMatchEventPinyin(pinyinQuery, ranked.length)) return ranked;
+      const ranked = this._rankQuickSearchResults(excludedPeople ? results.filter(eligible) : results);
+      if (excludedPeople || !window.ATLAS_EVENT_PINYIN || !this._canMatchEventPinyin(pinyinQuery, ranked.length)) return ranked;
       return this._appendEventPinyinResults(ranked, index, pinyinQuery, hasEraMatch);
     }
 
@@ -1389,8 +1544,15 @@
       for (const item of results) {
         if (item.kind === 'prefecture' || item.kind === 'region') {
           const ak = item.titleZh;
-          if (seenAdminTitle.has(ak)) {
-            const prev = seenAdminTitle.get(ak);
+          const bucket = seenAdminTitle.get(ak) || [];
+          const prev = bucket.find(
+            (cand) =>
+              !cand.coord ||
+              !item.coord ||
+              this.projector.greatCircleKm(cand.coord, item.coord) <=
+                (item.kind === 'region' || cand.kind === 'region' ? 450 : 300)
+          );
+          if (prev) {
             if (item.dynasty && prev.dynasty && item.dynasty.title !== prev.dynasty.title) {
               const dLabel = item.dynasty.badge || item.dynasty.title;
               if (!prev._mergedDynasties.includes(dLabel)) prev._mergedDynasties.push(dLabel);
@@ -1401,7 +1563,8 @@
             ...item,
             _mergedDynasties: item.dynasty ? [item.dynasty.badge || item.dynasty.title] : [],
           };
-          seenAdminTitle.set(ak, copy);
+          bucket.push(copy);
+          seenAdminTitle.set(ak, bucket);
           deduped.push(copy);
           continue;
         }
@@ -1511,8 +1674,9 @@
       this._clearQuickSearchInput();
 
       if (item.kind === 'quiz') {
-        if (this.challenge) this.stopChallenge();
-        else this._openChallenge();
+        const wantVar = item.quizVariant || 'locate';
+        if (this.challenge && this.challenge.variant === wantVar) this.stopChallenge();
+        else this._openChallenge({ variant: wantVar });
         return;
       }
 
@@ -1531,6 +1695,21 @@
 
       if (item.kind === 'polity') {
         this.openPolityByKey(item.polityKey);
+        return;
+      }
+
+      if (item.kind === 'corridor') {
+        if (
+          Array.isArray(item.span) &&
+          (this.year < item.span[0] || this.year > item.span[1]) &&
+          item.year !== null &&
+          item.year !== undefined
+        ) {
+          this.jumpToYear(item.year);
+        }
+        if (typeof this._focusCorridor === 'function') {
+          this._focusCorridor(item.corridorGroup, { fitView: true });
+        }
         return;
       }
 

@@ -156,7 +156,7 @@ git push origin main
    然后逐个解决冲突：脚本标签和哈希以上游为准，`#bubble-years-ago`、`#grp-user-location`、定位按钮和 `#mobile-peek-distance` 等 fork 元素保留，最后运行 `node scripts/sync_version.js`。
 5. 若 CSS 或上游布局测试冲突，根据最终布局调整断言；保留原有测试的其他检查。不要删除检查来掩盖功能回归。公元前跨纪元必须扣除不存在的 0 年。
    上游的单元测试会在没有浏览器 DOM 的 Node 环境里调用 `_syncScrubberUi()` 等方法。fork 代码访问 `document`、`window.matchMedia` 前要先判断是否存在（参考 `_syncTimelineWindow()`），不要为通过测试而修改上游测试。
-   `data/atlas/perf_baseline.json` 是 `scripts/perf_budget.js` 生成的体积基线。冲突时先采用上游版本，再运行 `node scripts/perf_budget.js`。fork 的首屏脚本超出 `maxSyncScriptsGzipBytes` 时，先检查是否误把懒加载脚本改成了同步加载；确认只是 fork 功能增加了体积，再运行 `node scripts/perf_budget.js --update` 并在提交说明中写明原因。上游 v1.5.0 合并后 fork 首屏脚本为 364,856 B，已用 `node scripts/perf_budget.js --update --allow-increase` 把上限设为 375,096 B（脚本默认的 10 KB 余量）。注意 `--update` 不带 `--allow-increase` 时只会下调上限。
+   `data/atlas/perf_baseline.json` 是 `scripts/perf_budget.js` 生成的体积基线。冲突时先采用上游版本，再运行 `node scripts/perf_budget.js`。fork 的首屏脚本超出 `maxSyncScriptsGzipBytes` 时，先检查是否误把懒加载脚本改成了同步加载；确认只是 fork 功能增加了体积，再运行 `node scripts/perf_budget.js --update` 并在提交说明中写明原因。2026-12-14 合并上游 v1.7.0 及之后的 main 后，fork 首屏脚本为 369,542 B（其中 fork 在 `js/app.js` 中的功能约 7 KB），已用 `node scripts/perf_budget.js --update --allow-increase` 把上限设为 379,782 B（脚本默认的 10 KB 余量）。注意 `--update` 不带 `--allow-increase` 时只会下调上限。
 6. 执行上面的两个测试命令和资源同步。用浏览器检查 1440px 桌面，以及 390px、320px 手机宽度，确认第二行可见、不被轴线遮挡、没有新增横向溢出；检查简/繁/英文，以及前 221、前 1、公元 1、1415 和当前年份，检查拖动、播放、事件及人物跳转。
 7. 所有校验通过后再提交、推送。若无法正确判断冲突，保留冲突现场并说明具体文件与未决问题；如需撤销本次尚未提交的合并，使用 `git merge --abort`，不要覆盖已有 DIY 提交。
 

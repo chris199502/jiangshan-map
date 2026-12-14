@@ -115,17 +115,23 @@
       state: (app) => (app.challenge && app.challenge.finished ? 'done' : ''),
       name: () => 'quiz_finish',
     },
-    { method: 'startChallenge', name: () => 'quiz_start' },
+    {
+      method: 'startChallenge',
+      skip: (app, args) => Boolean(args && args[0] && args[0].variant === 'era'),
+      name: () => 'quiz_start',
+    },
+    {
+      method: '_finishEraChallenge',
+      state: (app) => (app.challenge && app.challenge.finished ? 'done' : ''),
+      name: () => 'quiz_era_finish',
+    },
+    { method: 'startEraChallenge', name: () => 'quiz_era_start' },
     {
       method: '_selectSearchResult',
       name: (app, args) => 'search:' + slug((args[0] && args[0].kind) || 'other'),
     },
     { method: 'openAnnotateBar', name: () => 'annot:open' },
-    {
-      method: '_createPinItem',
-      name: (app) => (app._annot && app._annot.markerStyle === 'drop' ? 'annot:drop' : 'annot:flag'),
-    },
-    { method: '_createTextItem', name: () => 'annot:text' },
+    { method: '_createPinItem', name: () => 'annot:flag' },
   ];
 
   function controlName(el) {
@@ -212,7 +218,7 @@
         } catch (_) {}
         const result = orig.apply(this, args);
         try {
-          if (hook.skip && hook.skip(app)) return result;
+          if (hook.skip && hook.skip(app, args)) return result;
           if (!hook.state) {
             bump('feat', hook.name(app, args));
           } else {

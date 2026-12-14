@@ -7,6 +7,7 @@ const vm = require('vm');
 const { verifyIndexHtmlAssetHashes } = require('../sync_version');
 const { generateAllOutputs } = require('../build_seo_topics');
 const { computeIndexHtml, computeSitemapXml } = require('../topics/sync_site');
+const { verifyIndexNowKeyFile, extractSitemapUrls, buildBaiduEndpoint } = require('../push_search_engines');
 
 async function runCoreDataSuite(ctx) {
   const {
@@ -167,6 +168,39 @@ async function runCoreDataSuite(ctx) {
       huangCanyon.lines[1].filter((p) => p[0] >= 109.5 && p[1] >= 35.0 && p[1] <= 39.0).every((p) => p[0] >= 110.25) &&
       huangCanyon.lines[1].filter((p) => p[0] >= 109.8 && p[0] <= 111.5).every((p) => p[1] >= 34.6),
     'Yellow River Jin-Shaan canyon (Huang lines[1]) must follow the real Jin-Shaan channel, connect with Fen ([110.55, 35.5]) and Wei ([110.27, 34.64]), and not bend westward or south of Tongguan'
+  );
+  const luoRiver = hydro.rivers.find((r) => r.name === 'Luo' && r.rank === 3 && !r.appear && !r.vanish);
+  const huangPre11 = hydro.rivers.find((r) => r.name === 'Huang' && r.rank === 1 && !r.appear && r.vanish === 11);
+  const huangSongNorth = hydro.rivers.find((r) => r.name === 'Huang' && r.rank === 1 && r.appear === 1048 && r.vanish === 1194);
+  const huangModern = hydro.rivers.find((r) => r.name === 'Huang' && r.rank === 1 && r.appear === 1855 && !r.vanish);
+  const hulaoNwFork = JSON.stringify([113.1, 34.89]);
+  assert(
+    luoRiver &&
+      huangPre11 &&
+      huangSongNorth &&
+      huangModern &&
+      JSON.stringify(huangTongguanEast.lines[0][huangTongguanEast.lines[0].length - 1]) === hulaoNwFork &&
+      huangTongguanEast.lines[0].some((p) => p[0] === 113.02 && p[1] === 34.85) &&
+      JSON.stringify(luoRiver.lines[0][luoRiver.lines[0].length - 1]) === JSON.stringify([113.02, 34.85]) &&
+      JSON.stringify(huangPre11.lines[0][0]) === hulaoNwFork &&
+      JSON.stringify(wangJing.lines[0][0]) === hulaoNwFork &&
+      JSON.stringify(huangSongNorth.lines[0][0]) === hulaoNwFork &&
+      JSON.stringify(huangDuohuai.lines[0][0]) === hulaoNwFork &&
+      JSON.stringify(huangModern.lines[1][0]) === hulaoNwFork,
+    'Yellow River Tongguan-east trunk and all 5 downstream courses must bifurcate at Hulao NW ([113.1, 34.89]) and join Luo River at [113.02, 34.85]'
+  );
+  assert(
+    huangPre11.lines[0].filter((p) => p[0] > 113.1).every((p) => p[1] >= 35.05),
+    'Pre-11 CE Yellow River course must flow northeast directly from Hulao NW without dipping southeast to Zhengzhou'
+  );
+  assert(
+    JSON.stringify(jiEarly.lines[0][0]) === JSON.stringify([112.45, 35.12]) &&
+      jiEarly.lines[0].some((p) => p[0] === 113.1 && p[1] === 34.89) &&
+      jiEarly.lines[0].some((p) => p[0] === 113.36 && p[1] === 34.88) &&
+      jiEarly.lines[0].some((p) => p[0] === 115.55 && p[1] === 35.12) &&
+      jiEarly.lines[0].some((p) => p[0] === 116.05 && p[1] === 35.58) &&
+      JSON.stringify(jiLate.lines[0][0]) === JSON.stringify([116.05, 35.58]),
+    'Pre-1128 Ji River must originate near Wangwu/Jiyuan ([112.45, 35.12]), split at Hulao NW ([113.1, 34.89]), flow east past Hulao ([113.36, 34.88]), Dingtao ([115.55, 35.12]), and Juye Ze ([116.05, 35.58]), while 1128–1855 Daqing River begins at Juye Ze ([116.05, 35.58])'
   );
 
   // 2. Validate modern provincial outlines
@@ -587,28 +621,64 @@ async function runCoreDataSuite(ctx) {
     'battle-chibi.html',
     'battle-feishui.html',
   ];
+  const hubTopicFiles = new Set(['index.html', 'persons.html', 'places.html', 'about.html', 'about-en.html']);
+  const topicHubDirHtmls = [
+    generatedTopicMap.get('index.html') || '',
+    generatedTopicMap.get('persons.html') || '',
+    generatedTopicMap.get('places.html') || '',
+  ];
   for (const tf of expectedTopicFiles) {
     const tfHtml = generatedTopicMap.get(tf);
     assert(typeof tfHtml === 'string' && tfHtml.length > 0, `Missing static SEO topic page: topics/${tf}`);
     const expectedCanon = `https://deanchen.me/jiangshan-map/topics/${tf}`;
+    const isHub = hubTopicFiles.has(tf);
     assert(
       tfHtml.includes(`rel="canonical" href="${expectedCanon}"`) &&
         tfHtml.includes('application/ld+json') &&
-        (tf === 'index.html' ||
-          tf === 'persons.html' ||
-          tf === 'places.html' ||
-          tf === 'about.html' ||
-          tf === 'about-en.html' ||
-          tfHtml.includes('../?embed=1&')) &&
+        (isHub || tfHtml.includes('../?embed=1&')) &&
         !tfHtml.toLowerCase().includes('deanchensj.github.io') &&
         !tfHtml.includes('undefined') &&
         !tfHtml.includes('NaN') &&
         !/\b(zhanguo|xihan|donghan|sanguo|xijin|dongjin|nanbei|wudai|beisong|nansong|roc|prc)\s+Historical/i.test(tfHtml) &&
         sitemapXml.includes(`<loc>${expectedCanon}</loc>`) &&
-        indexHtml.includes(expectedCanon),
-      `Static topic page topics/${tf} must have canonical ${expectedCanon}, JSON-LD, ?embed=1 preview iframe, zero undefined/NaN, clean English naming, and be linked in sitemap.xml and index.html`
+        (isHub
+          ? indexHtml.includes(expectedCanon)
+          : !indexHtml.includes(expectedCanon) &&
+            topicHubDirHtmls.some((hubHtml) => hubHtml.includes(`href="${tf}"`))),
+      `Static topic page topics/${tf} must have canonical ${expectedCanon}, JSON-LD, ?embed=1 preview iframe, zero undefined/NaN, clean English naming, exist in sitemap.xml, and ${isHub ? 'be linked as a hub in index.html' : 'be linked from a static topic hub directory without hidden-link dumping in index.html'}`
     );
   }
+  assert(
+    indexHtml.includes('id="lnk-dynasty-topic"') &&
+      indexHtml.includes('href="topics/zhanguo.html"') &&
+      indexHtml.includes('id="lnk-more-guide"') &&
+      indexHtml.includes('href="topics/about.html"'),
+    'index.html must expose visible crawlable links to topics/zhanguo.html and topics/about.html'
+  );
+  const aboutTopicHtml = generatedTopicMap.get('about.html') || '';
+  assert(
+    aboutTopicHtml.includes('href="index.html"') &&
+      aboutTopicHtml.includes('href="persons.html"') &&
+      aboutTopicHtml.includes('href="places.html"'),
+    'topics/about.html must link to topics/index.html, topics/persons.html, and topics/places.html'
+  );
+  verifyIndexNowKeyFile(ROOT);
+  assert.strictEqual(
+    buildBaiduEndpoint('https://deanchen.me', 'tok123'),
+    'http://data.zz.baidu.com/urls?site=https://deanchen.me&token=tok123',
+    'buildBaiduEndpoint() must preserve unencoded site URL for Baidu Ziyuan API'
+  );
+  const sitemapPushUrls = extractSitemapUrls(sitemapXml);
+  assert(
+    sitemapPushUrls.length >= expectedTopicFiles.length + 2 &&
+      sitemapPushUrls.includes('https://deanchen.me/jiangshan-map/') &&
+      sitemapPushUrls.includes('https://deanchen.me/jiangshan-map/topics/index.html'),
+    'extractSitemapUrls() must extract all Jiangshan Atlas URLs from sitemap.xml'
+  );
+  assert(
+    llmsTxt.includes('https://deanchen.me/jiangshan-map/topics/index.html'),
+    'llms.txt must link to https://deanchen.me/jiangshan-map/topics/index.html'
+  );
   verifyIndexHtmlAssetHashes(ROOT, indexHtml, appCode);
 
   // CRLF regression check for Windows checkouts of index.html & sitemap.xml
@@ -678,6 +748,7 @@ async function runCoreDataSuite(ctx) {
     'atlas_search.js',
     'atlas_api.js',
     'atlas_quiz.js',
+    'atlas_quiz_era.js',
     'lore_data.js',
     'lore_core.js',
     'lore_detail.js',
@@ -833,6 +904,31 @@ async function runCoreDataSuite(ctx) {
     '_finishChallenge',
     '_openQuizPoster',
   ];
+  const ERA_QUIZ_METHODS = [
+    '_scoreEraGuess',
+    '_getEraPhaseBounds',
+    '_pickEraMilestone',
+    '_buildEraChallengeDeck',
+    '_buildEraClueText',
+    '_getEraScaleSegments',
+    '_eraYearToPct',
+    '_eraPctToYear',
+    '_eraDynastyAtYear',
+    '_shiftEraGuessYear',
+    '_preloadEraRoundSnapshot',
+    'startEraChallenge',
+    'presentEraRound',
+    '_renderEraQuestionCard',
+    '_revealEraHint',
+    '_renderEraDock',
+    '_updateEraDockNeedleOnly',
+    '_evaluateEraGuess',
+    '_renderEraAnsweredVerdict',
+    '_formatEraChallengeFinishSummary',
+    '_finishEraChallenge',
+    '_handleEraQuizKeydown',
+    '_refreshEraChallengeLocale',
+  ];
   const NARRATOR_METHODS = [
     '_hasSpeechSynthesis',
     '_markNarratorUnsupported',
@@ -919,6 +1015,13 @@ async function runCoreDataSuite(ctx) {
       `atlas_quiz.js must attach ${quizMethod} as a non-enumerable method on HistoricalAtlasController.prototype`
     );
   }
+  for (const eraMethod of ERA_QUIZ_METHODS) {
+    const desc = Object.getOwnPropertyDescriptor(ControllerClass.prototype, eraMethod);
+    assert(
+      desc && typeof desc.value === 'function' && desc.enumerable === false,
+      `atlas_quiz_era.js must attach ${eraMethod} as a non-enumerable method on HistoricalAtlasController.prototype`
+    );
+  }
   for (const narratorMethod of NARRATOR_METHODS) {
     const desc = Object.getOwnPropertyDescriptor(ControllerClass.prototype, narratorMethod);
     assert(
@@ -953,6 +1056,7 @@ async function runCoreDataSuite(ctx) {
       ...SEARCH_METHODS,
       ...API_METHODS,
       ...QUIZ_METHODS,
+      ...ERA_QUIZ_METHODS,
       ...NARRATOR_METHODS,
       ...FEEDBACK_METHODS,
       ...ANNOTATE_METHODS,
@@ -990,6 +1094,7 @@ async function runCoreDataSuite(ctx) {
         SEARCH_METHODS.every((m) => typeof ReorderedClass.prototype[m] === 'function') &&
         API_METHODS.every((m) => typeof ReorderedClass.prototype[m] === 'function') &&
         QUIZ_METHODS.every((m) => typeof ReorderedClass.prototype[m] === 'function') &&
+        ERA_QUIZ_METHODS.every((m) => typeof ReorderedClass.prototype[m] === 'function') &&
         NARRATOR_METHODS.every((m) => typeof ReorderedClass.prototype[m] === 'function') &&
         FEEDBACK_METHODS.every((m) => typeof ReorderedClass.prototype[m] === 'function') &&
         Array.isArray(ReorderedClass.PERSON_TRACK_PALETTE) &&
@@ -1126,6 +1231,7 @@ async function runCoreDataSuite(ctx) {
                 vLore: '11223344',
                 vHant: '55667788',
                 vQuiz: '99aabbcc',
+                vQuizEra: '12345678',
                 vQuizPoster: '00112233',
                 vNarrator: 'ddeeff00',
                 vFeedback: '1122aabb',
@@ -1160,6 +1266,11 @@ async function runCoreDataSuite(ctx) {
       '_lazyAssetUrl must read data-v-quiz from #atlas-app-script'
     );
     assert.strictEqual(
+      ctrl._lazyAssetUrl('js/atlas_quiz_era.js', 'vQuizEra'),
+      'js/atlas_quiz_era.js?v=12345678',
+      '_lazyAssetUrl must read data-v-quiz-era from #atlas-app-script'
+    );
+    assert.strictEqual(
       ctrl._lazyAssetUrl('js/quiz_poster.js', 'vQuizPoster'),
       'js/quiz_poster.js?v=00112233',
       '_lazyAssetUrl must read data-v-quiz-poster from #atlas-app-script'
@@ -1181,6 +1292,11 @@ async function runCoreDataSuite(ctx) {
     );
     assert.strictEqual(ctrl._hasZhHant(), true, '_hasZhHant must detect loaded ZH_HANT_CONV');
     assert.strictEqual(ctrl._isQuizLoaded(), true, '_isQuizLoaded must detect installed AtlasQuizMixin');
+    assert.strictEqual(
+      ctrl._isEraQuizLoaded(),
+      true,
+      '_isEraQuizLoaded must detect installed AtlasEraQuizMixin'
+    );
     assert.strictEqual(
       ctrl._isNarratorLoaded(),
       true,
@@ -1246,12 +1362,14 @@ async function runCoreDataSuite(ctx) {
         !perfReport.syncScripts.some((s) => s.relPath === 'js/lore_detail.js') &&
         !perfReport.syncScripts.some((s) => s.relPath === 'js/zh_hant.js') &&
         !perfReport.syncScripts.some((s) => s.relPath === 'js/atlas_quiz.js') &&
+        !perfReport.syncScripts.some((s) => s.relPath === 'js/atlas_quiz_era.js') &&
         !perfReport.syncScripts.some((s) => s.relPath === 'js/atlas_narrator.js') &&
         !perfReport.syncScripts.some((s) => s.relPath === 'js/atlas_person.js') &&
         !perfReport.syncScripts.some((s) => s.relPath === 'js/atlas_genealogy.js') &&
         perfReport.lazyScripts.some((s) => s.relPath === 'js/lore_detail.js') &&
         perfReport.lazyScripts.some((s) => s.relPath === 'js/zh_hant.js') &&
         perfReport.lazyScripts.some((s) => s.relPath === 'js/atlas_quiz.js') &&
+        perfReport.lazyScripts.some((s) => s.relPath === 'js/atlas_quiz_era.js') &&
         perfReport.lazyScripts.some((s) => s.relPath === 'js/atlas_narrator.js') &&
         perfReport.lazyScripts.some((s) => s.relPath === 'js/atlas_person.js') &&
         perfReport.lazyScripts.some((s) => s.relPath === 'js/atlas_genealogy.js'),

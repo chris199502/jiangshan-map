@@ -14,6 +14,41 @@
   // Newest first. id = fork merge date; commit = short sha of the upstream commit merged.
   const UPDATE_NOTES = [
     {
+      id: '2026-12-14',
+      upstream: 'v1.7.0',
+      commit: '6a85d25',
+      items: [
+        {
+          zh: '小测验新增“猜年代”模式：看盲图判断年份，配精度标尺和带二维码的分享海报；测验模式改为下拉选择。',
+          en: 'The quiz adds an Era Guess mode: read a blank map and guess the year, with a precision ruler and a shareable poster with a QR code. Quiz modes now sit in a dropdown.',
+        },
+        {
+          zh: '新增赤壁之战八站沙盘故事线和官渡之战（200–203 年）疆域阶段，沙盘的进军与撤退箭头更清楚。',
+          en: 'A new eight-stop Battle of Red Cliffs storyline and a Battle of Guandu (200–203) territory phase; sandtable advance and retreat arrows are clearer.',
+        },
+        {
+          zh: '侧栏新增各朝帝王在位时间线，搜索框可按君主本名查找。',
+          en: 'The sidebar adds a reign timeline of each dynasty\'s monarchs, and search finds monarchs by personal name.',
+        },
+        {
+          zh: '电脑上的人物年谱可并排对比多位人物；新增鸠摩罗什、松赞干布、汤显祖等人物。',
+          en: 'On computers, person chronicles can compare several figures side by side; Kumarajiva, Songtsen Gampo and Tang Xianzu are among the new figures.',
+        },
+        {
+          zh: '丝绸之路路线更醒目，可点选单条路线查看沿途站点。',
+          en: 'Silk Road routes stand out more, and selecting one shows its stops.',
+        },
+        {
+          zh: '时间轴放大后，鼠标停在两端即可平移；手机的更多菜单可复制当前页面链接。',
+          en: 'On a zoomed timeline, resting the mouse at either end pans it; on phones, the More menu can copy the current page link.',
+        },
+        {
+          zh: '战国至民国多个时期的疆域、长城和城市位置重新校准，大量事件补充了史料出处。',
+          en: 'Borders, the Great Wall and city locations were recalibrated from the Warring States to the Republic, and many events gained source citations.',
+        },
+      ],
+    },
+    {
       id: '2026-12-05',
       upstream: 'v1.6.0',
       commit: 'f39db79',

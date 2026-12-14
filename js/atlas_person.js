@@ -13,20 +13,222 @@
   let SVG_ICONS = null;
 
   class AtlasPersonMixin {
+    _comparisonProfiles() {
+      const profiles = this.activePerson?.profiles;
+      if (
+        this.embed ||
+        !profiles?.length ||
+        profiles.length >= 4 ||
+        profiles.some((p) => !p.key || String(p.key).startsWith('adhoc_') || p.isStory || p.isRelic)
+      ) {
+        return null;
+      }
+      return profiles;
+    }
+
+    _startPersonCompare() {
+      const profiles = this._comparisonProfiles();
+      const input = this._id('inp-map-search');
+      const box = this._id('map-search-box');
+      const button = this._id('act-person-compare');
+      if (!profiles || !input || !box || !button) return;
+      this._closeQuickSearch();
+      const year = this.activePerson.events?.[this.activePersonEventIdx]?.year;
+      const qing = this.dynasties.find((d) => d.key === 'qing');
+      const session = {
+        state: this.activePerson,
+        stopYear: Number.isInteger(year) && year < qing?.toYear ? year : null,
+        keys: new Set(profiles.map((p) => p.key)),
+        anchorZh: profiles[0].zh,
+        anchorEn: profiles[0].en,
+        count: profiles.length,
+        value: input.value,
+        label: input.getAttribute('aria-label'),
+      };
+      this._personCompare = session;
+      input.value = '';
+      const placeholder = this._searchPlaceholder(true);
+      input.placeholder = placeholder;
+      input.setAttribute('aria-label', placeholder);
+      box.classList.add('is-person-compare', 'is-expanded');
+      button.classList.add('is-active');
+      button.textContent = this.locale === 'en' ? 'Cancel' : this._zh('取消');
+      button.title = this.locale === 'en'
+        ? 'Search on the top-left to add a person (Esc to cancel)'
+        : this._zh('请在左上角搜索添加对比人物（Esc 取消）');
+      button.setAttribute('aria-expanded', 'true');
+      this._syncMobileSearchUi?.(true);
+      this._syncSearchClearBtn?.();
+      input.focus();
+      if (this._id('map-search-results')?.classList.contains('is-hidden')) {
+        this._renderQuickSearchDropdown?.();
+      }
+      const card = this._id('genealogy-card');
+      const frame = this._id('viewport-frame');
+      const sub = this._id('genealogy-sub');
+      // Reserve the picker's actual height below the header in an expanded mobile sheet.
+      const placeSearch = () => {
+        if (!card.classList.contains('is-sheet-expanded') || window.innerWidth > 900) return;
+        const top = sub.getBoundingClientRect().bottom - frame.getBoundingClientRect().top + 4;
+        box.style.setProperty('--compare-search-top', `${Math.round(top)}px`);
+        card.style.setProperty('--compare-search-space', `${Math.ceil(box.getBoundingClientRect().height + 8)}px`);
+      };
+      if (card && frame && sub && typeof ResizeObserver === 'function') {
+        const observer = new ResizeObserver(placeSearch);
+        this._personCompare.observer = observer;
+        observer.observe(box);
+        observer.observe(sub);
+        placeSearch();
+      }
+    }
+
+    _refreshCompareSuggestions(session) {
+      if (this._personCompare !== session) return;
+      const input = this._id('inp-map-search');
+      const results = this._id('map-search-results');
+      if (!input || input.value.trim() || !results || results.classList.contains('is-hidden')) return;
+      // Replacing the chips would remove a button the reader is already using.
+      if (results.contains(document.activeElement) || results.matches(':active')) return;
+      this._renderQuickSearchDropdown?.();
+    }
+
+    _endPersonCompare() {
+      const session = this._personCompare;
+      if (!session) return;
+      this._personCompare = null;
+      session.observer?.disconnect();
+      this._id('genealogy-card')?.style.removeProperty('--compare-search-space');
+      const input = this._id('inp-map-search');
+      if (input) {
+        input.value = session.value;
+        if (session.label == null) input.removeAttribute('aria-label');
+        else input.setAttribute('aria-label', session.label);
+      }
+      const box = this._id('map-search-box');
+      box?.classList.remove('is-person-compare');
+      box?.style.removeProperty('--compare-search-top');
+      const button = this._id('act-person-compare');
+      if (button) {
+        button.classList.remove('is-active');
+        button.textContent = this.locale === 'en' ? 'Compare' : this._zh('对比');
+        button.removeAttribute('title');
+        button.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    _getCompareSuggestions(limit = 3) {
+      const profiles = this._comparisonProfiles();
+      if (!profiles || !profiles.length) return [];
+      const excluded = this._personCompare?.keys || new Set(profiles.map((p) => p.key));
+      const anchor = profiles[0];
+      const allProfiles = HistoricalAtlasController.PERSON_PROFILES || [];
+      const stopYear = this._personCompare?.stopYear;
+      const qingIdx = this.dynasties.findIndex((d) => d.key === 'qing');
+      // Scope the new ranking to historical stops, without changing overview or modern routes.
+      const rankAtStop = Number.isInteger(stopYear) && stopYear < this.dynasties[qingIdx]?.toYear;
+      const eras = rankAtStop
+        ? new Set(this.dynasties.slice(0, qingIdx + 1).map((d) => d.key))
+        : null;
+      const eligible = allProfiles.filter(
+        (p) => p && p.key && !p.isStory && !p.isRelic && !excluded.has(p.key) &&
+          (!eras || eras.has(p.dynastyKey))
+      );
+      if (!eligible.length) return [];
+
+      const spanOverlap = (a, b) => {
+        if (!Array.isArray(a?.span) || !Array.isArray(b?.span)) return 0;
+        return Math.min(a.span[1], b.span[1]) - Math.max(a.span[0], b.span[0]);
+      };
+      const candidates = eligible.map((p) => ({
+        p,
+        ov: spanOverlap(anchor, p),
+        atStop: Boolean(rankAtStop && !p.spanUnknown && Array.isArray(p.span) &&
+          Number.isFinite(p.span[0]) && Number.isFinite(p.span[1]) &&
+          p.span[0] <= stopYear && stopYear <= p.span[1]),
+      }));
+      const sameEra = candidates
+        .filter(({ p, ov, atStop }) => atStop || ov >= 5 ||
+          (anchor.dynastyKey && p.dynastyKey === anchor.dynastyKey))
+        .sort((a, b) => {
+          const stopDiff = Number(b.atStop) - Number(a.atStop);
+          if (stopDiff !== 0) return stopDiff;
+          const ovDiff = (b.ov >= 5 ? 1 : 0) - (a.ov >= 5 ? 1 : 0);
+          if (ovDiff !== 0) return ovDiff;
+          const jDiff = (b.p.journeyKey ? 1 : 0) - (a.p.journeyKey ? 1 : 0);
+          if (jDiff !== 0) return jDiff;
+          const evDiff = (b.p.evCount || 0) - (a.p.evCount || 0);
+          return evDiff !== 0 ? evDiff : b.ov - a.ov;
+        })
+        .map(({ p }) => p);
+
+      const crossEra = candidates
+        .filter(({ p, ov, atStop }) => !atStop && p.dynastyKey !== anchor.dynastyKey && ov < 5)
+        .map(({ p }) => p)
+        .sort((a, b) => {
+          const jDiff = (b.journeyKey ? 1 : 0) - (a.journeyKey ? 1 : 0);
+          if (jDiff !== 0) return jDiff;
+          return (b.evCount || 0) - (a.evCount || 0);
+        });
+      const crossJourneys = crossEra.filter((p) => p.journeyKey);
+      const h = [...String(anchor.key)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 0);
+      const offset = crossJourneys.length ? h % crossJourneys.length : 0;
+      const rotatedCross = [
+        ...crossJourneys.slice(offset),
+        ...crossJourneys.slice(0, offset),
+        ...crossEra.filter((p) => !p.journeyKey),
+      ];
+
+      const picked = [];
+      const pickedKeys = new Set();
+      const pushUnique = (p) => {
+        if (!p || pickedKeys.has(p.key) || picked.length >= limit) return;
+        pickedKeys.add(p.key);
+        picked.push(p);
+      };
+      for (const p of sameEra.slice(0, Math.min(2, limit))) pushUnique(p);
+      for (const p of rotatedCross) pushUnique(p);
+      for (const p of sameEra.slice(2)) pushUnique(p);
+      for (const p of eligible) pushUnique(p);
+
+      const idxByKey = new Map();
+      const idx = typeof this._ensureSearchIndex === 'function' ? this._ensureSearchIndex() : [];
+      for (const item of idx) {
+        if (item.kind === 'person' && item.personProfile?.key) {
+          idxByKey.set(item.personProfile.key, item);
+        }
+      }
+      return picked.map((p) => idxByKey.get(p.key) || { kind: 'person', personProfile: p });
+    }
+
+    _addPersonComparison(item) {
+      const session = this._personCompare;
+      const profiles = this._comparisonProfiles();
+      const candidate = item?.personProfile;
+      if (!session || session.state !== this.activePerson || !profiles ||
+          item.kind !== 'person' || !candidate?.key || candidate.isStory || candidate.isRelic ||
+          session.keys.has(candidate.key)) return;
+      this._closeQuickSearch();
+      const story = this._returnStoryState;
+      this._returnStoryState = null;
+      if (!this.openPersonChronicle([...profiles, candidate], -1)) this._returnStoryState = story;
+    }
+
+    _stopPersonAutoplay() {
+      if (!this.personTimer) return;
+      clearInterval(this.personTimer);
+      this.personTimer = null;
+      if (typeof this.silenceNarrator === 'function') this.silenceNarrator();
+      this._updateAutoplayUi();
+    }
+
     _clearActivePerson() {
-      const hadTimer = Boolean(this.personTimer);
-      if (this.personTimer) {
-        clearInterval(this.personTimer);
-        this.personTimer = null;
-      }
-      if (hadTimer) {
-        if (typeof this.silenceNarrator === 'function') this.silenceNarrator();
-        this._updateAutoplayUi();
-      }
+      if (this._personCompare) this._closeQuickSearch();
+      this._stopPersonAutoplay();
       if (!this.activePerson) return;
       this.activePerson = null;
       this.activePersonEventIdx = -1;
       this._returnMilestoneState = null;
+      this._returnStoryState = null;
       this._scheduleUrlSync();
       if (this.embed) this._syncEmbedBadge();
       this._hidePersonFooter();
@@ -313,6 +515,8 @@
             campColor: (campInfo && campInfo.color) || '',
             campCalmColor: (campInfo && campInfo.calmColor) || '',
             vectorColor: (vecCampInfo && vecCampInfo.color) || '',
+            vectorStyle: st.vectorStyle || '',
+            labelPos: st.labelPos || '',
             fromStopIdx: typeof st.fromStopIdx === 'number' ? st.fromStopIdx : -1,
             fromLabelZh: st.fromLabelZh || '',
             fromLabelEn: st.fromLabelEn || '',
@@ -332,6 +536,7 @@
             prevStopCoord: sIdx > 0 ? profile.stops[sIdx - 1].coord : null,
             quoteZh: st.quoteZh || '',
             quoteEn: st.quoteEn || '',
+            labelPos: st.labelPos || '',
             dynasty: dyn,
             siteZh: st.ancientZh,
             siteEn: st.ancientEn || this._enDict(st.ancientZh),
@@ -373,10 +578,20 @@
               ) || {}
             ).stops
           : null;
+      // Number repeated years in the original journey, before any filtering or sorting.
+      const journeySourceKey = (key) => {
+        const byYear = new Map();
+        return (year) => {
+          const n = (byYear.get(year) || 0) + 1;
+          byYear.set(year, n);
+          return `journey:${key}:${year}${n > 1 ? `-${n}` : ''}`;
+        };
+      };
       const hasJourneyStops = Array.isArray(journeyStops) && journeyStops.length > 0;
       const jMinY = hasJourneyStops ? Math.min(...journeyStops.map((s) => s.year)) : Infinity;
       const jMaxY = hasJourneyStops ? Math.max(...journeyStops.map((s) => s.year)) : -Infinity;
       if (hasJourneyStops) {
+        const sourceKey = journeySourceKey(profile.journeyKey || profile.key);
         journeyStops.forEach((st, sIdx) => {
           const dyn =
             (st.dynastyKey && this.dynasties.find((d) => d.key === st.dynastyKey)) ||
@@ -392,6 +607,7 @@
             prevStopCoord: sIdx > 0 ? journeyStops[sIdx - 1].coord : null,
             quoteZh: st.quoteZh || '',
             quoteEn: st.quoteEn || '',
+            labelPos: st.labelPos || '',
             dynasty: dyn,
             siteZh: st.ancientZh,
             siteEn: st.ancientEn || this._enDict(st.ancientZh),
@@ -401,6 +617,7 @@
             textEn: `${st.titleEn}: ${st.descEn}`,
             isMapChange: Boolean(st.isMapChange),
             byPersonsTag: matchesPersonsTag(st),
+            journeySourceKey: sourceKey(st.year),
             journeyStopIdx: sIdx,
             prio: 3,
           });
@@ -409,13 +626,16 @@
       if (isMulti && !profile.isRelic) {
         for (const j of HistoricalAtlasController.HISTORICAL_JOURNEYS) {
           if (j.key === profile.key || j.key === profile.journeyKey) continue;
+          const sourceKey = journeySourceKey(j.key);
           (j.stops || []).forEach((st, sIdx) => {
+            const key = sourceKey(st.year);
             if (!st.coord || st.year < minY - 2 || st.year > maxY + 3) return;
             if (!matchesPersonsTag(st)) return;
             const dyn =
               this.dynasties[this._findDynastyIndex(st.year)] || this.dynasties[0];
             raw.push({
               src: 'J_CO',
+              journeySourceKey: key,
               year: st.year,
               month: st.month || 6 + sIdx * 0.01,
               coord: st.coord,
@@ -470,6 +690,9 @@
           }
           const rawSite = m.site || d.seat || '';
           if (profile.key === 'liubang' && m.year === -207 && rawSite.startsWith('巨鹿')) continue;
+          if (profile.key === 'wangmang' && m.year === 22 && rawSite.startsWith('成昌')) continue;
+          if (profile.key === 'gongsunshu' && m.year === 24 && rawSite.startsWith('邯郸')) continue;
+          if (profile.key === 'gongsunshu' && m.year === 25 && rawSite.startsWith('洛阳')) continue;
           if (profile.key === 'sunquan' && m.year === 230 && rawSite.startsWith('夷洲')) continue;
           if (profile.key === 'yuefei' && m.year === 1141 && rawSite.startsWith('淮河')) continue;
           const mKey = `${d.key}:${m.year}`;
@@ -615,6 +838,7 @@
         }
         deduped.push(ev);
       }
+      deduped.sort((a, b) => a.year - b.year || (a.month || 6.5) - (b.month || 6.5));
       if (canCacheSolo && this._soloPersonEventsCache) {
         this._soloPersonEventsCache.set(profile, {
           snapRef,
@@ -649,9 +873,11 @@
         const p = profiles[pIdx];
         const color = palette[pIdx % palette.length];
         const rawEvs = this._collectPersonEvents(p, { isMulti: isMultiReq, peerKeys });
+        if (!rawEvs.length) continue;
+        const trackIdx = tracks.length;
         const pEvents = rawEvs.map((ev, sIdx) => ({
           ...ev,
-          personIdx: pIdx,
+          personIdx: trackIdx,
           personKey: p.key,
           personZh: p.zh,
           personEn: p.en,
@@ -662,9 +888,7 @@
         for (let i = 0; i < pEvents.length; i++) {
           pEvents[i].prevPersonEv = i > 0 ? pEvents[i - 1] : null;
         }
-        if (pEvents.length) {
-          tracks.push({ profile: p, color, personIdx: pIdx, events: pEvents });
-        }
+        tracks.push({ profile: p, color, personIdx: trackIdx, events: pEvents });
       }
       if (!tracks.length) return null;
 
@@ -726,6 +950,7 @@
       let sameTimeCount = 0;
       for (const evA of allRaw) {
         if (evA._mergedIntoShared) continue;
+        evA._mergedIntoShared = true;
         const group = [evA];
         const usedTracks = new Set([evA.personIdx]);
         const queue = [evA];
@@ -751,15 +976,24 @@
           }
         }
         if (group.length >= 2) {
-          evA._mergedIntoShared = true;
+          const byChron = group
+            .slice()
+            .sort(
+              (a, b) =>
+                a.year - b.year ||
+                (a.month || 6.5) - (b.month || 6.5) ||
+                a.personIdx - b.personIdx
+            );
+          const primary = byChron[0];
           group.sort((a, b) => a.personIdx - b.personIdx);
-          const primary = group[0];
-          for (let gIdx = 1; gIdx < group.length; gIdx++) {
-            group[gIdx].coord = [primary.coord[0], primary.coord[1]];
+          for (const gEv of group) {
+            if (gEv !== primary) {
+              gEv.coord = [primary.coord[0], primary.coord[1]];
+            }
           }
           const textSource =
-            group.find((gEv) => gEv.src === 'J') ||
-            group.find((gEv) => gEv.src === 'M') ||
+            byChron.find((gEv) => gEv.src === 'J') ||
+            byChron.find((gEv) => gEv.src === 'M') ||
             primary;
           const participants = group.map((gEv) => ({
             profile: tracks[gEv.personIdx].profile,
@@ -796,6 +1030,7 @@
             ...primary,
             textZh: textSource.textZh,
             textEn: textSource.textEn,
+            journeySourceKey: textSource.journeySourceKey,
             isSharedEncounter: true,
             isMapChange: group.some((gEv) => gEv.isMapChange),
             participants,
@@ -815,6 +1050,12 @@
         }
       }
 
+      merged.sort(
+        (a, b) =>
+          a.year - b.year ||
+          (a.month || 6.5) - (b.month || 6.5) ||
+          a.personIdx - b.personIdx
+      );
       merged.forEach((ev, idx) => {
         ev.globalIdx = idx;
       });
@@ -834,7 +1075,14 @@
     _resolvePersonInitialIdx(events, initialIdx) {
       if (!Array.isArray(events) || !events.length) return -1;
       if (typeof initialIdx === 'number') {
-        return initialIdx >= 0 && initialIdx < events.length ? initialIdx : -1;
+        if (!Number.isFinite(initialIdx)) return -1;
+        const idx = Math.trunc(initialIdx) || 0;
+        return idx >= 0 && idx < events.length ? idx : -1;
+      }
+      if (initialIdx && typeof initialIdx === 'object' && typeof initialIdx.idx === 'number') {
+        if (!Number.isFinite(initialIdx.idx)) return -1;
+        const idx = Math.trunc(initialIdx.idx) || 0;
+        return idx >= 0 && idx < events.length ? idx : -1;
       }
       if (initialIdx && typeof initialIdx === 'object' && Number.isFinite(initialIdx.nearYear)) {
         const targetYear = initialIdx.nearYear;
@@ -861,6 +1109,7 @@
         : typeof personOrQuery === 'string' && personOrQuery.includes(',')
           ? personOrQuery.split(',').filter((s) => s.trim()).length
           : 1;
+      const openSeq = (this._personOpenSeq = (this._personOpenSeq || 0) + 1);
       const hasAdhoc =
         profiles.length > 0 &&
         profiles.some((p) => p && p.isMonarch && String(p.key || '').startsWith('adhoc_'));
@@ -869,7 +1118,7 @@
         (!profiles.length || profiles.length < expectedCount || hasAdhoc)
       ) {
         this._ensureLoreDetail().then(() => {
-          if (this._isLoreDetailLoaded()) {
+          if (this._isLoreDetailLoaded() && openSeq === this._personOpenSeq) {
             this.openPersonChronicle(personOrQuery, initialIdx);
           }
         });
@@ -877,16 +1126,21 @@
       }
       if (!profiles.length) return false;
       const state = this._buildPersonTracksAndEvents(profiles);
-      if (!state || !state.events.length) {
+      if (!state || !state.events.length || (!this._isLoreDetailLoaded() && state.profiles.length < profiles.length)) {
         if (!this._isLoreDetailLoaded()) {
           this._ensureLoreDetail().then(() => {
-            this.openPersonChronicle(personOrQuery, initialIdx);
+            if (this._isLoreDetailLoaded() && openSeq === this._personOpenSeq) {
+              this.openPersonChronicle(personOrQuery, initialIdx);
+            }
           });
           return true;
         }
-        return false;
+        if (!state || !state.events.length) return false;
       }
       const { events } = state;
+      if (this.activeCorridorFocus && typeof this.clearCorridorFocus === 'function') {
+        this.clearCorridorFocus();
+      }
       const stateKey = state.profiles.map((p) => p.key).join(',');
 
       if (!this._fullSnapshotsLoaded) {
@@ -899,28 +1153,57 @@
           }
         });
       }
+      let openedIdx = -1;
       if (!this._isLoreDetailLoaded()) {
         this._ensureLoreDetail().then(() => {
           if (
             this.activePerson &&
             this.activePerson.profiles.map((p) => p.key).join(',') === stateKey
           ) {
-            const rebuilt = this._buildPersonTracksAndEvents(profiles);
+            const compare = this._personCompare;
+            const prevIdx = this.activePersonEventIdx;
+            const prevEv =
+              prevIdx >= 0 && Array.isArray(this.activePerson.events)
+                ? this.activePerson.events[prevIdx]
+                : null;
+            const userNavigated = prevIdx !== openedIdx && Boolean(prevEv);
+            const refreshedProfiles = this._resolvePersonProfiles(stateKey);
+            const activeProfiles =
+              refreshedProfiles.length === profiles.length ? refreshedProfiles : profiles;
+            const rebuilt = this._buildPersonTracksAndEvents(activeProfiles);
             if (rebuilt && rebuilt.events.length) {
               this.activePerson = rebuilt;
-              const resolvedIdx = this._resolvePersonInitialIdx(rebuilt.events, initialIdx);
-              if (resolvedIdx >= 0) {
-                this.activePersonEventIdx = resolvedIdx;
-                const targetEv = rebuilt.events[resolvedIdx];
-                if (targetEv && targetEv.dynasty) {
-                  this._inPersonSync = true;
-                  this.jumpToYear(this._clampYearToDynasty(targetEv.dynasty, targetEv.year));
-                  this._inPersonSync = false;
+              if (this._personCompare) this._personCompare.state = rebuilt;
+              if (userNavigated) {
+                const matchedIdx = rebuilt.events.findIndex(
+                  (e) =>
+                    e.year === prevEv.year &&
+                    e.siteZh === prevEv.siteZh &&
+                    (e.personKey === prevEv.personKey ||
+                      (e.isSharedEncounter &&
+                        Array.isArray(e.participants) &&
+                        e.participants.some((pt) => pt.personKey === prevEv.personKey)))
+                );
+                this.activePersonEventIdx =
+                  matchedIdx >= 0 ? matchedIdx : Math.min(prevIdx, rebuilt.events.length - 1);
+              } else {
+                const resolvedIdx = this._resolvePersonInitialIdx(rebuilt.events, initialIdx);
+                if (resolvedIdx >= 0) {
+                  this.activePersonEventIdx = resolvedIdx;
+                  const targetEv = rebuilt.events[resolvedIdx];
+                  if (targetEv && targetEv.dynasty) {
+                    this._inPersonSync = true;
+                    this.jumpToYear(this._clampYearToDynasty(targetEv.dynasty, targetEv.year));
+                    this._inPersonSync = false;
+                  }
                 }
               }
             }
             this._renderPersonPinsOverlay();
             this._renderPersonChronicleCard(true);
+            if (Number.isInteger(compare?.stopYear) && this._isLoreDetailLoaded()) {
+              this._refreshCompareSuggestions(compare);
+            }
           }
         });
       }
@@ -936,6 +1219,7 @@
             const rebuilt = this._buildPersonTracksAndEvents(profiles);
             if (rebuilt) {
               this.activePerson = rebuilt;
+              if (this._personCompare) this._personCompare.state = rebuilt;
             }
             this._renderPersonPinsOverlay();
             this._renderPersonChronicleCard(true);
@@ -946,6 +1230,8 @@
       this._recordGestureClick();
       this._dismissTraceOnboarding();
       this.stopAutoplay();
+      if (this.activePolity && typeof this.closePolity === 'function') this.closePolity();
+      if (this.eraFocus && typeof this.clearEraFocus === 'function') this.clearEraFocus();
       if (this.challenge) this.stopChallenge(true);
       if (typeof this.clearCustomRoute === 'function') this.clearCustomRoute();
       this.closeMilestoneBalloon();
@@ -960,22 +1246,29 @@
         this.hoverTip.classList.remove('is-interactive');
       }
 
+      if (this._personCompare) this._closeQuickSearch();
       this.activePerson = state;
       if (state.profile && state.profile.isStory) {
         this._returnStoryState = null;
         this._returnMilestoneState = null;
-      } else if (
-        initialIdx &&
-        typeof initialIdx === 'object' &&
-        initialIdx.returnMilestone &&
-        initialIdx.returnMilestone.dynastyKey
-      ) {
-        this._returnStoryState = null;
-        this._returnMilestoneState = initialIdx.returnMilestone;
       } else {
-        this._returnMilestoneState = null;
+        this._returnStoryState =
+          initialIdx &&
+          typeof initialIdx === 'object' &&
+          initialIdx.returnStory &&
+          initialIdx.returnStory.key
+            ? initialIdx.returnStory
+            : null;
+        this._returnMilestoneState =
+          initialIdx &&
+          typeof initialIdx === 'object' &&
+          initialIdx.returnMilestone &&
+          initialIdx.returnMilestone.dynastyKey
+            ? initialIdx.returnMilestone
+            : null;
       }
       this.activePersonEventIdx = this._resolvePersonInitialIdx(events, initialIdx);
+      openedIdx = this.activePersonEventIdx;
       this._scheduleUrlSync();
 
       const cardEl = this._id('genealogy-card');
@@ -1040,11 +1333,17 @@
     }
 
     openJourneyAsPerson(journeyKey, stopIdx = -1) {
+      const normStopIdx =
+        typeof stopIdx === 'number' && Number.isFinite(stopIdx)
+          ? Math.trunc(stopIdx) || 0
+          : -1;
       const needDetail = !this._isLoreDetailLoaded();
       if (!this.openPersonChronicle(journeyKey, -1)) {
         if (needDetail) {
           this._ensureLoreDetail().then(() => {
-            this.openJourneyAsPerson(journeyKey, stopIdx);
+            if (this._isLoreDetailLoaded()) {
+              this.openJourneyAsPerson(journeyKey, normStopIdx);
+            }
           });
           return true;
         }
@@ -1052,19 +1351,19 @@
       }
       const applyStop = () => {
         if (
-          stopIdx >= 0 &&
+          normStopIdx >= 0 &&
           this.activePerson &&
           this.activePerson.profile &&
           this.activePerson.profile.key === journeyKey &&
           this.activePerson.events.length
         ) {
-          const matchIdx = this.activePerson.events.findIndex((ev) => ev.journeyStopIdx === stopIdx);
+          const matchIdx = this.activePerson.events.findIndex((ev) => ev.journeyStopIdx === normStopIdx);
           const targetIdx =
-            matchIdx >= 0 ? matchIdx : Math.min(this.activePerson.events.length - 1, stopIdx);
+            matchIdx >= 0 ? matchIdx : Math.min(this.activePerson.events.length - 1, normStopIdx);
           this.selectPersonEvent(targetIdx, true);
         }
       };
-      if (stopIdx >= 0) {
+      if (normStopIdx >= 0) {
         if (needDetail) {
           this._ensureLoreDetail().then(applyStop);
         } else {
@@ -1077,12 +1376,7 @@
     _personAutoplayTick() {
       if (this.narrating && this._narratorSpeaking) return;
       if (!this.activePerson || this.activePersonEventIdx + 1 >= this.activePerson.events.length) {
-        if (this.personTimer) {
-          clearInterval(this.personTimer);
-          this.personTimer = null;
-        }
-        if (typeof this.silenceNarrator === 'function') this.silenceNarrator();
-        this._updateAutoplayUi();
+        this._stopPersonAutoplay();
         return;
       }
       this.stepPersonEvent(1);
@@ -1091,14 +1385,15 @@
     togglePersonAutoplay() {
       if (!this.activePerson || !this.activePerson.events.length) return;
       if (this.personTimer) {
-        clearInterval(this.personTimer);
-        this.personTimer = null;
-        if (typeof this.silenceNarrator === 'function') this.silenceNarrator();
-        this._updateAutoplayUi();
+        this._stopPersonAutoplay();
         return;
       }
       if (this.playing) {
         this.stopAutoplay();
+      }
+      if (this.activePerson.events.length <= 1) {
+        this.selectPersonEvent(0, true);
+        return;
       }
       if (
         this.activePersonEventIdx < 0 ||
@@ -1118,9 +1413,12 @@
 
     selectPersonEvent(idx, panCamera = true) {
       if (!this.activePerson || !this.activePerson.events.length) return;
+      const rawIdx = Number(idx);
+      if (!Number.isFinite(rawIdx)) return;
+      const normIdx = Math.trunc(rawIdx) || 0;
       this._scheduleUrlSync();
       const events = this.activePerson.events;
-      if (idx < 0) {
+      if (normIdx < 0) {
         this.activePersonEventIdx = -1;
         this._renderPersonPinsOverlay();
         this._renderPersonChronicleCard(true);
@@ -1129,7 +1427,7 @@
         }
         return;
       }
-      const clamped = Math.max(0, Math.min(events.length - 1, idx));
+      const clamped = Math.max(0, Math.min(events.length - 1, normIdx));
       this.activePersonEventIdx = clamped;
       const ev = events[clamped];
       if (typeof window !== 'undefined' && window.innerWidth <= 900) {
@@ -1580,7 +1878,7 @@
 
       let bestNode = null;
       let bestDist = maxPx;
-      this.grpJourney.querySelectorAll('.journey-node').forEach((jn) => {
+      this.grpJourney.querySelectorAll('.journey-node[data-stop-idx]').forEach((jn) => {
         const sx = parseFloat(jn.getAttribute('data-x'));
         const sy = parseFloat(jn.getAttribute('data-y'));
         const ox = parseFloat(jn.getAttribute('data-ox') || '0');
@@ -1934,7 +2232,8 @@
                 [{ ...segInfo, toIdx: curIdx }],
                 curIdx,
                 mainVecColor,
-                false
+                false,
+                { retreat: curEv.vectorStyle === 'retreat' }
               );
               if (isStory && stepOriginIdx < 0 && (curEv.fromLabelZh || curEv.fromLabelEn)) {
                 renderOriginBead(
@@ -1961,7 +2260,8 @@
                   [{ ...pSeg, toIdx: curIdx }],
                   curIdx,
                   pColor,
-                  false
+                  false,
+                  { retreat: pr.style === 'retreat' }
                 );
                 if (
                   (typeof pr.fromStopIdx !== 'number' || pr.fromStopIdx < 0) &&
@@ -2096,6 +2396,39 @@
             : ev.personColor || '#9e3a26';
 
         const cyclePeers = cl.stackPeers || cl.peers;
+        let inDxAttr = {};
+        if (isCur) {
+          const incomingCoords = [];
+          if (soloOriginCoord) incomingCoords.push(soloOriginCoord);
+          if (isStory && Array.isArray(ev.prongs)) {
+            for (const pr of ev.prongs) {
+              if (pr && Array.isArray(pr.fromCoord)) incomingCoords.push(pr.fromCoord);
+            }
+          }
+          if (isMulti && Array.isArray(multiLegs)) {
+            for (const leg of multiLegs) {
+              if (leg && Array.isArray(leg.fromCoord)) incomingCoords.push(leg.fromCoord);
+            }
+          }
+          let sumX = 0;
+          let sumY = 0;
+          for (const oc of incomingCoords) {
+            const [ox, oy] = this.projector.toScreen(oc[0], oc[1]);
+            const inDx = sx - ox;
+            const inDy = sy - oy;
+            const dist = Math.hypot(inDx, inDy);
+            if (dist > 4) {
+              sumX += inDx / dist;
+              sumY += inDy / dist;
+            }
+          }
+          if (Math.hypot(sumX, sumY) > 0.15) {
+            inDxAttr = {
+              'data-in-dx': (sumX * 20).toFixed(1),
+              'data-in-dy': (sumY * 20).toFixed(1),
+            };
+          }
+        }
         const g = this._svgNode(
           'g',
           {
@@ -2107,6 +2440,8 @@
             'data-base-ox': cl.ox.toFixed(2),
             'data-base-oy': cl.oy.toFixed(2),
             'data-stop-idx': String(idx),
+            ...(ev.labelPos ? { 'data-label-pos': ev.labelPos } : {}),
+            ...inDxAttr,
             ...(cyclePeers && cyclePeers.length > 1
               ? { 'data-peer-idxs': `,${cyclePeers.join(',')},` }
               : {}),
@@ -2371,7 +2706,7 @@
 
     _setHoveredPersonPin(idx) {
       if (!this.grpJourney) return;
-      this.grpJourney.querySelectorAll('.journey-node').forEach((jn) => {
+      this.grpJourney.querySelectorAll('.journey-node[data-stop-idx]').forEach((jn) => {
         const directHit = Number(jn.dataset.stopIdx) === idx;
         const peerHit =
           idx >= 0 &&
@@ -2409,6 +2744,7 @@
       ) {
         const ovBtn = this._id('act-person-overview');
         if (ovBtn && ovBtn.classList) ovBtn.classList.toggle('is-hidden', curIdx < 0);
+        this._renderPersonStepDots(events, curIdx, isEn);
         this._renderPersonFooter(events, curIdx, isEn);
         if (this.locale === 'zh-tw') this._applyZhHantDom(this._id('genealogy-foot'));
         let activeLi = null;
@@ -2617,7 +2953,7 @@
                       isEn ? c.en : c.zh
                     )}</span></span>`
                 )
-                .join('<span class="story-camp-vs">⚔</span>');
+                .join(`<span class="story-camp-vs">${isEn ? 'vs.' : '对'}</span>`);
               campLegendHtml = `<div class="story-camp-legend">${cItems}</div>`;
             }
             loreEl.innerHTML =
@@ -2681,17 +3017,33 @@
         const topicLinkBtn = tSlug
           ? `<a class="topic-inline-link" href="topics/${escHtml(tSlug)}.html" data-track="${topicTrack}" target="_blank" rel="noopener" title="${isEn ? 'Topic guide' : '查阅专题图志'}">${isEn ? 'Guide' : '图志'}</a>`
           : '';
+        const compareBtn = this._comparisonProfiles()
+          ? `<button type="button" class="gen-filter-pill${this._personCompare ? ' is-active' : ''}"
+              id="act-person-compare" aria-controls="map-search-box" aria-expanded="${Boolean(this._personCompare)}">${this._personCompare ? (isEn ? 'Cancel' : this._zh('取消')) : (isEn ? 'Compare' : this._zh('对比'))}</button>`
+          : '';
         if (subEl.classList) subEl.classList.remove('is-actions-only');
         subEl.innerHTML =
           `<span>${summaryTxt}</span>` +
           `<span class="person-sub-actions">` +
           `${returnStoryBtn}` +
-          `${topicLinkBtn}` +
+          `${topicLinkBtn}${compareBtn}` +
           `<button type="button" class="gen-filter-pill${
             curIdx < 0 ? ' is-hidden' : ''
           }" id="act-person-overview">${isEn ? '← Overview' : '← 全图总览'}</button>` +
           `</span>`;
 
+        const comparePill = this._id('act-person-compare');
+        if (comparePill) {
+          comparePill.addEventListener('mousedown', (e) => {
+            if (this._personCompare) e.preventDefault();
+          });
+          comparePill.addEventListener('click', () => {
+            if (this._personCompare) {
+              this._closeQuickSearch();
+              comparePill.focus();
+            } else this._startPersonCompare();
+          });
+        }
         const retBtn = this._id('act-return-story');
         if (retBtn && this._returnStoryState) {
           retBtn.addEventListener('click', () => {
@@ -2710,7 +3062,7 @@
             const dyn = (this.dynasties || []).find((d) => d.key === ret.dynastyKey);
             if (!dyn) return;
             const ms = dyn.milestones || [];
-            const m = (ret.mIdx >= 0 && ms[ret.mIdx]) || ms.find((x) => x.year === ret.year);
+            const m = (ret.mIdx >= 0 && ms[ret.mIdx]) || ret.milestone || ms.find((x) => x.year === ret.year);
             if (!m) return;
             this.jumpToYear(this._clampYearToDynasty(dyn, m.year));
             this.openMilestoneBalloon(dyn, m);
@@ -2721,10 +3073,12 @@
         const ovBtn = this._id('act-person-overview');
         if (ovBtn) {
           ovBtn.addEventListener('click', () => {
+            this._stopPersonAutoplay();
             this.selectPersonEvent(-1, true);
           });
         }
       }
+      this._renderPersonStepDots(events, curIdx, isEn);
       this._renderPersonFooter(events, curIdx, isEn);
 
       const scrollEl = this._id('genealogy-body') || listEl;
@@ -2846,13 +3200,14 @@
             e.stopPropagation();
             const aKey = btn.dataset.actorKey;
             if (aKey) {
-              this._returnStoryState = {
-                key: profile.key,
-                zh: profile.zh,
-                en: profile.en,
-                stopIdx: curIdx >= 0 ? curIdx : idx,
-              };
-              this.openPersonChronicle(aKey, -1);
+              this.openPersonChronicle(aKey, {
+                returnStory: {
+                  key: profile.key,
+                  zh: profile.zh,
+                  en: profile.en,
+                  stopIdx: curIdx >= 0 ? curIdx : idx,
+                },
+              });
             }
           });
         });
@@ -2864,6 +3219,7 @@
           if (e.pointerType !== 'touch') this._setHoveredPersonPin(-1);
         });
         li.addEventListener('click', () => {
+          this._stopPersonAutoplay();
           this.selectPersonEvent(idx, true);
         });
         const traceBtnEl = li.querySelector('.person-place-btn');
@@ -2871,14 +3227,21 @@
           traceBtnEl.addEventListener('click', (e) => {
             e.stopPropagation();
             const savedReturn = {
-              profile: isMulti ? profiles.map((p) => p.key).join(',') : profile,
+              profile: isMulti ? profiles.slice() : profile,
               labelZh: isMulti ? profiles.map((p) => p.zh).join('×') : profile.zh,
               labelEn: isMulti ? profiles.map((p) => p.en).join(' × ') : profile.en,
               eventIdx: idx,
+              returnStory: this._returnStoryState || null,
+              returnMilestone: this._returnMilestoneState || null,
             };
+            const traceLabelZh =
+              String(ev.siteZh || '').replace(/\s*[（(][^）)]*[）)]\s*/g, '').trim() || ev.siteZh;
+            const traceLabelEn =
+              String(ev.siteEn || '').replace(/\s*[（(][^）)]*[）)]\s*/g, '').trim() || '';
             this.jumpToYear(this._clampYearToDynasty(ev.dynasty, ev.year));
-            this._openGenealogy(ev.coord[0], ev.coord[1], ev.siteZh, {
+            this._openGenealogy(ev.coord[0], ev.coord[1], traceLabelZh, {
               returnPerson: savedReturn,
+              ...(traceLabelEn ? { labelEn: traceLabelEn } : {}),
             });
           });
         }
@@ -2955,11 +3318,72 @@
       }
       const nextBtn = footEl.querySelector('#act-person-next');
       if (nextBtn) {
-        nextBtn.addEventListener('click', () => this.selectPersonEvent(next ? nextIdx : -1, true));
+        nextBtn.addEventListener('click', () => {
+          this._stopPersonAutoplay();
+          this.selectPersonEvent(next ? nextIdx : -1, true);
+        });
+      }
+    }
+
+    _renderPersonStepDots(events, curIdx, isEn) {
+      let dotsEl = this._id('person-step-dots');
+      if (curIdx < 0 || !Array.isArray(events) || events.length < 2) {
+        if (dotsEl) {
+          if (dotsEl.classList) dotsEl.classList.add('is-hidden');
+          dotsEl.innerHTML = '';
+        }
+        return;
+      }
+      if (!dotsEl) {
+        const bodyEl = this._id('genealogy-body');
+        const parent = bodyEl && bodyEl.parentNode;
+        if (!parent || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+          return;
+        }
+        dotsEl = document.createElement('div');
+        dotsEl.id = 'person-step-dots';
+        dotsEl.className = 'person-step-dots';
+        if (typeof parent.insertBefore === 'function') {
+          parent.insertBefore(dotsEl, bodyEl);
+        }
+      }
+      if (!dotsEl) return;
+      if (events.length > 15) {
+        const curColor =
+          (events[curIdx] && (events[curIdx].campColor || events[curIdx].personColor)) || '#b53826';
+        const pct = (((curIdx + 1) / events.length) * 100).toFixed(1);
+        dotsEl.innerHTML = `<div class="psd-track" aria-hidden="true"><span class="psd-fill" style="width:${pct}%;--dot-color:${escHtml(curColor)}"></span></div><span class="psd-count">${curIdx + 1} / ${events.length}</span>`;
+        if (dotsEl.classList) dotsEl.classList.remove('is-hidden');
+        return;
+      }
+      const btns = events
+        .map((ev, idx) => {
+          const rawSite = isEn ? ev.siteEn || this.trTerm(ev.siteZh) : ev.siteZh;
+          const site = escHtml(rawSite.replace(/\s*[（(][^）)]*[）)]\s*/g, '').trim() || rawSite);
+          const color = ev.campColor || ev.personColor || '#b53826';
+          const lbl = isEn ? `Step ${idx + 1}: ${site}` : `第 ${idx + 1} 站：${site}`;
+          return `<button type="button" class="psd-dot${idx === curIdx ? ' is-active' : ''}" data-step-idx="${idx}" style="--dot-color:${escHtml(color)}" title="${lbl}" aria-label="${lbl}"></button>`;
+        })
+        .join('');
+      dotsEl.innerHTML = `${btns}<span class="psd-count">${curIdx + 1} / ${events.length}</span>`;
+      if (dotsEl.classList) dotsEl.classList.remove('is-hidden');
+      if (typeof dotsEl.querySelectorAll === 'function') {
+        dotsEl.querySelectorAll('.psd-dot').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this._stopPersonAutoplay();
+            const targetIdx = Number(btn.dataset.stepIdx);
+            if (!Number.isNaN(targetIdx)) this.selectPersonEvent(targetIdx, true);
+          });
+        });
       }
     }
 
     _hidePersonFooter() {
+      const dotsEl = this._id('person-step-dots');
+      if (dotsEl) {
+        if (dotsEl.classList) dotsEl.classList.add('is-hidden');
+        dotsEl.innerHTML = '';
+      }
       const footEl = this._id('genealogy-foot');
       if (!footEl) return;
       footEl.classList.add('is-hidden');
@@ -3006,18 +3430,31 @@
         const bend = Math.max(9, Math.min(34, chord * 0.165)) + curveBiasOffset;
         const cx = (x1 + x2) * 0.5 - (dy / chord) * bend;
         const cy = (y1 + y2) * 0.5 + (dx / chord) * bend;
-        const t = 0.53;
+        const t = 0.57;
         const mt = 1 - t;
         const mx = mt * mt * x1 + 2 * mt * t * cx + t * t * x2;
         const my = mt * mt * y1 + 2 * mt * t * cy + t * t * y2;
         const tx = 2 * mt * (cx - x1) + 2 * t * (x2 - cx);
         const ty = 2 * mt * (cy - y1) + 2 * t * (y2 - cy);
+        let pathLen = 0;
+        let pxPrev = x1;
+        let pyPrev = y1;
+        for (let k = 1; k <= 8; k++) {
+          const u = k / 8;
+          const mu = 1 - u;
+          const px = mu * mu * x1 + 2 * mu * u * cx + u * u * x2;
+          const py = mu * mu * y1 + 2 * mu * u * cy + u * u * y2;
+          pathLen += Math.hypot(px - pxPrev, py - pyPrev);
+          pxPrev = px;
+          pyPrev = py;
+        }
         return {
           d: `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
           mx,
           my,
           angleDeg: (Math.atan2(ty, tx) * 180) / Math.PI,
           chord,
+          pathLen,
         };
       }
 
@@ -3026,6 +3463,7 @@
       let mx = (first[0] + last[0]) * 0.5;
       let my = (first[1] + last[1]) * 0.5;
       let angleDeg = (Math.atan2(last[1] - first[1], last[0] - first[0]) * 180) / Math.PI;
+      let pathLen = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         const p0 = pts[Math.max(0, i - 1)];
         const p1 = pts[i];
@@ -3036,6 +3474,17 @@
         const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
         const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
         d += `C${cp1x.toFixed(1)} ${cp1y.toFixed(1)},${cp2x.toFixed(1)} ${cp2y.toFixed(1)},${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+        let pxPrev = p1[0];
+        let pyPrev = p1[1];
+        for (let k = 1; k <= 4; k++) {
+          const u = k / 4;
+          const mu = 1 - u;
+          const px = mu * mu * mu * p1[0] + 3 * mu * mu * u * cp1x + 3 * mu * u * u * cp2x + u * u * u * p2[0];
+          const py = mu * mu * mu * p1[1] + 3 * mu * mu * u * cp1y + 3 * mu * u * u * cp2y + u * u * u * p2[1];
+          pathLen += Math.hypot(px - pxPrev, py - pyPrev);
+          pxPrev = px;
+          pyPrev = py;
+        }
         if (i === midSeg) {
           mx = 0.125 * p1[0] + 0.375 * cp1x + 0.375 * cp2x + 0.125 * p2[0];
           my = 0.125 * p1[1] + 0.375 * cp1y + 0.375 * cp2y + 0.125 * p2[1];
@@ -3044,11 +3493,12 @@
           angleDeg = (Math.atan2(ty, tx) * 180) / Math.PI;
         }
       }
-      return { d, mx, my, angleDeg, chord };
+      return { d, mx, my, angleDeg, chord, pathLen };
     }
 
-    _renderCartographicTrajectory(segments, curIdx, accentColor = '#bd2d22', dimmed = false) {
+    _renderCartographicTrajectory(segments, curIdx, accentColor = '#bd2d22', dimmed = false, opts = null) {
       if (!this.grpJourney || !Array.isArray(segments) || !segments.length) return;
+      const isRetreat = Boolean(opts && opts.retreat);
       const applyDim = (el) => {
         if (dimmed && el && el.style) el.style.opacity = '0.32';
         return el;
@@ -3129,17 +3579,45 @@
         }
       }
       if (focusSeg) {
-        this._svgNode(
+        const haloEl = this._svgNode(
           'path',
-          { d: focusSeg.d, class: 'journey-track-halo is-focus' },
+          {
+            d: focusSeg.d,
+            class: isRetreat ? 'journey-track-halo is-focus is-retreat' : 'journey-track-halo is-focus',
+          },
           this.grpJourney
         );
-        this._svgNode(
+        const focusEl = this._svgNode(
           'path',
-          { d: focusSeg.d, class: 'journey-track-focus', stroke: accentColor },
+          {
+            d: focusSeg.d,
+            class: isRetreat ? 'journey-track-focus is-retreat' : 'journey-track-focus',
+            stroke: accentColor,
+          },
           this.grpJourney
         );
-        appendChevron(focusSeg, 'is-focus');
+        if (!isRetreat) {
+          const svgRect =
+            this._cameraViewportRect ||
+            (this.svg && typeof this.svg.getBoundingClientRect === 'function'
+              ? this.svg.getBoundingClientRect()
+              : null);
+          const rw = (svgRect && svgRect.width) || (typeof window !== 'undefined' && window.innerWidth) || 1000;
+          const rh = (svgRect && svgRect.height) || rw * 0.7;
+          const curW = (this.camera && this.camera.w) || 1000;
+          const curH = (this.camera && this.camera.h) || 700;
+          const screenScale = Math.min(rw / curW, rh / curH);
+          const estW = Math.min(curW, Math.max(320, (focusSeg.chord || 120) / 0.42));
+          const drawScale = Math.max(screenScale, rw / estW, 1);
+          const baseLen = focusSeg.pathLen || focusSeg.chord || 120;
+          const drawLenPx = Math.max(120, Math.ceil(baseLen * drawScale * 1.35));
+          for (const el of [haloEl, focusEl]) {
+            if (el && el.style && typeof el.style.setProperty === 'function') {
+              el.style.setProperty('--draw-len', String(drawLenPx));
+            }
+          }
+        }
+        appendChevron(focusSeg, isRetreat ? 'is-focus is-retreat' : 'is-focus');
       }
     }
   }

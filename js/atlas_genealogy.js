@@ -49,6 +49,12 @@
       this.genealogySheetExpanded = next;
       if (cardEl && cardEl.classList) {
         cardEl.classList.toggle('is-sheet-expanded', next);
+        if (next && typeof cardEl.querySelector === 'function') {
+          const curRow = cardEl.querySelector('#genealogy-timeline li.is-current');
+          if (curRow && typeof curRow.scrollIntoView === 'function') {
+            curRow.scrollIntoView({ block: 'center' });
+          }
+        }
       }
       if (btnEl) {
         btnEl.innerHTML = next ? SVG_ICONS.collapse : SVG_ICONS.expand;
@@ -61,6 +67,7 @@
       if (this.activeTrace) this._scheduleUrlSync();
       this.activeTrace = null;
       this.activeTraceLabel = '';
+      this.activeTraceLabelEn = '';
       this.activeReturnPerson = null;
       if (this.grpGenealogy) this.grpGenealogy.innerHTML = '';
       if (this.grpSettlements && typeof this.grpSettlements.querySelectorAll === 'function') {
@@ -122,16 +129,32 @@
       }
       let bestCity = null;
       let bestKm = 28;
+      const idRoot = identityModern ? String(identityModern).split(/[·/、]/)[0].trim() : '';
+      const modLoc = idRoot ? this._resolveModernLocationAt(lng, lat) : null;
+      const modProv = modLoc && modLoc.modernTitle ? modLoc.modernTitle : '';
+      const matchesIdentityModern = (rawModern) => {
+        if (!rawModern) return false;
+        const cleanMod = this._stripModernProvincePrefix(
+          String(rawModern).replace(/（.*?）|\(.*?\)/g, '').trim(),
+          modProv
+        );
+        const mRoot = cleanMod.split(/[·/、]/)[0].trim();
+        return Boolean(
+          (idRoot &&
+            mRoot &&
+            (mRoot === idRoot ||
+              cleanMod === identityModern ||
+              identityModern.startsWith(mRoot) ||
+              mRoot.startsWith(idRoot))) ||
+            (modProv && modProv.endsWith('市') && mRoot && modProv.startsWith(mRoot))
+        );
+      };
       for (const c of HistoricalAtlasController.CITY_LORE) {
         if (!Array.isArray(c.coord)) continue;
         const km = this.projector.greatCircleKm([lng, lat], c.coord);
-        const modMatch =
-          identityModern &&
-          c.modern &&
-          (c.modern === identityModern ||
-            identityModern.startsWith(c.modern) ||
-            c.modern.startsWith(identityModern)) &&
-          km <= 42;
+        const isSameModern = matchesIdentityModern(c.modern);
+        if (idRoot && !isSameModern && km > 5) continue;
+        const modMatch = isSameModern && km <= 42;
         if (km <= bestKm || (modMatch && km < bestKm + 15)) {
           bestKm = Math.min(bestKm, km);
           bestCity = c;
@@ -148,21 +171,35 @@
         };
       }
 
+      const isSamePlaceNear = (near) =>
+        Boolean(
+          near &&
+            near.km < 25 &&
+            (!idRoot ||
+              near.km <= 5 ||
+              !near.s ||
+              !near.s.modern ||
+              matchesIdentityModern(near.s.modern))
+        );
       const preModRows = rowsData
-        ? rowsData.filter(
-            (r) => r.d && r.d.key !== 'roc' && r.d.key !== 'prc' && r.near && r.near.km < 25
-          )
+        ? rowsData.filter((r) => r.d && r.d.key !== 'roc' && r.d.key !== 'prc' && isSamePlaceNear(r.near))
         : (this.dynasties || [])
             .filter((dyn) => dyn.key !== 'roc' && dyn.key !== 'prc')
             .map((dyn) => ({
               d: dyn,
               near: this._findNearestSettlement(dyn.settlements, lng, lat, 25),
             }))
-            .filter((r) => r.near && r.near.km < 25);
-      const gazHit =
-        HistoricalAtlasController.PLACE_GAZETTEER.find(
-          (g) => Array.isArray(g.coord) && this.projector.greatCircleKm([lng, lat], g.coord) <= 22
-        ) || null;
+            .filter((r) => isSamePlaceNear(r.near));
+      let gazHit = null;
+      let gazHitKm = 22.0001;
+      for (const g of HistoricalAtlasController.PLACE_GAZETTEER) {
+        if (!Array.isArray(g.coord)) continue;
+        const km = this.projector.greatCircleKm([lng, lat], g.coord);
+        if (km >= gazHitKm) continue;
+        if (idRoot && km > 5 && g.modern && !matchesIdentityModern(g.modern)) continue;
+        gazHitKm = km;
+        gazHit = g;
+      }
 
       const isEn = this.locale === 'en';
       const modCompareEn = identityModern
@@ -256,7 +293,12 @@
           const regs = r.regionObjs || [];
           const prefs = r.prefObjs || [];
           for (const p of prefs) addAncName(p.title);
-          const items = [...regs, ...prefs];
+          const seenItemTitles = new Set();
+          const items = [...regs, ...prefs].filter((x) => {
+            if (!x || !x.title || seenItemTitles.has(x.title)) return false;
+            seenItemTitles.add(x.title);
+            return true;
+          });
           if (!items.length && !r.polityHit) continue;
           const remZh = items.length ? `属${items.map((x) => x.title).join('·')}` : `属${r.polityHit}`;
           const dynZh = r.d.title;
@@ -288,7 +330,7 @@
             }
           }
         }
-        if (!roleGroupsZh.length && identityModern) {
+        if (!roleGroupsZh.length && identityModern && (identityModern === '三沙' || lat <= 18.5)) {
           roleGroupsZh.push({ dyns: ['现代'], rem: `${identityModern}及南海诸岛海域重镇` });
           roleGroupsEn.push({
             dyns: ['Modern'],
@@ -397,6 +439,16 @@
         }
       }
 
+      const sharesCjkBigram = (a, b) => {
+        const s1 = String(a || '');
+        const s2 = String(b || '');
+        for (let i = 0; i < s1.length - 1; i++) {
+          const bg = s1.slice(i, i + 2);
+          if (/^[\u4e00-\u9fa5]{2}$/.test(bg) && s2.includes(bg)) return true;
+        }
+        return false;
+      };
+
       // 2. Historical journeys. Stop titles are headings ("外放通判·寄情西湖"), so
       // they are shown as "苏轼：外放通判，寄情西湖" to read like the other events;
       // the place is already the panel's subject.
@@ -407,10 +459,17 @@
         const nameZh = person ? person.zh : j.shortZh;
         const nameEn = person ? person.en : j.shortEn;
         j.stops.forEach((st) => {
-          const inDynSpan = st.year >= d.fromYear && st.year <= d.toYear;
-          if (!inDynSpan && j.dynastyKey !== d.key) return;
-          if (j.key === 'zhugeliang' && !inDynSpan) return;
-          if (isNearby(st.coord, 45) && !results.some((r) => r.year === st.year)) {
+          const matchesDyn = st.dynastyKey
+            ? st.dynastyKey === d.key
+            : st.year >= d.fromYear && st.year <= d.toYear;
+          if (!matchesDyn) return;
+          const isDupStop = results.some(
+            (r) =>
+              r.year === st.year &&
+              (String((r.milestone && r.milestone.headline) || r.text || '').includes(nameZh) ||
+                sharesCjkBigram((r.milestone && r.milestone.headline) || r.text, st.titleZh))
+          );
+          if (isNearby(st.coord, 45) && !isDupStop) {
             // Descriptions that already name the person ("黄河决口逼城，苏轼……") need no prefix.
             const descZh = st.descZh.split(/[；。]/)[0];
             const descEn = `${st.descEn.split('.')[0]}.`;
@@ -434,15 +493,6 @@
       }
 
       // 3. Curated landmark events
-      const sharesCjkBigram = (a, b) => {
-        const s1 = String(a || '');
-        const s2 = String(b || '');
-        for (let i = 0; i < s1.length - 1; i++) {
-          const bg = s1.slice(i, i + 2);
-          if (/^[\u4e00-\u9fa5]{2}$/.test(bg) && s2.includes(bg)) return true;
-        }
-        return false;
-      };
       for (const lm of HistoricalAtlasController.PLACE_LANDMARK_EVENTS) {
         const dynMatch = lm.dynastyKey
           ? (lm.dynastyKey === d.key || (lm.dynastyKey === 'nanbeichao' && d.key === 'nanbei'))
@@ -623,13 +673,31 @@
         const twin = d.settlements.find((s) => s.coord[0] === x && s.coord[1] === y && !offMap(s));
         if (twin) near = { s: twin, km: near.km };
       }
+      const closestModernMatchesNear = (cMod, nMod) => {
+        const cleanRoot = (raw) =>
+          this._stripModernProvincePrefix(
+            String(raw || '').replace(/（.*?）|\(.*?\)/g, '').trim(),
+            loc.modernTitle
+          )
+            .split(/[·/、]/)[0]
+            .trim();
+        const cRoot = cleanRoot(cMod);
+        const nRoot = cleanRoot(nMod);
+        return Boolean(
+          cRoot && nRoot && (cRoot === nRoot || cRoot.includes(nRoot) || nRoot.includes(cRoot))
+        );
+      };
       if (
         d &&
         (d.key === 'roc' || d.key === 'prc') &&
         closest &&
         closest.s &&
         closest.s.modern &&
-        (!near || (near.km > 25 && closest.km + 5 < near.km))
+        (!near ||
+          (near.km > 25 && closest.km + 5 < near.km) ||
+          (closest.km <= 5 &&
+            near.km > closest.km + 8 &&
+            !closestModernMatchesNear(closest.s.modern, near.s.modern)))
       ) {
         const rawMod = String(closest.s.modern).replace(/（.*?）|\(.*?\)/g, '').trim();
         const cleanMod = this._stripModernProvincePrefix(rawMod, loc.modernTitle) || rawMod;
@@ -748,7 +816,12 @@
         const nearAnc = near && near.km <= 25 && near.s ? near.s.ancient : '';
         const dynKey = d ? d.key : '';
 
-        if (dynKey === 'sui') {
+        if (
+          (dynKey === 'xihan' || dynKey === 'donghan' || dynKey === 'dongjin') &&
+          ['珠崖郡', '儋耳郡', '朱崖洲'].includes(prefTitle)
+        ) {
+          setReg('交州');
+        } else if (dynKey === 'sui') {
           if (
             [
               '蒋州', '润州', '丹阳郡', '毗陵郡', '吴郡', '吴州', '苏州', '余杭郡', '杭州',
@@ -849,18 +922,28 @@
           }
         }
 
-        if (
+        const fallbackPolities =
+          dynKey === 'sanguo'
+            ? ['魏', '蜀汉', '吴', '刘备', '孙权']
+            : dynKey === 'wudai'
+              ? ['吴', '南唐', '吴越', '前蜀', '后蜀', '南汉', '马楚', '闽', '荆南', '北汉']
+              : [];
+        const canFallbackToNearestRegion =
           regionObjs.length === 0 &&
           polity &&
+          dynKey !== 'zhanguo' &&
           snap.polities &&
           ((snap.polities[0] && polity === snap.polities[0].title) ||
-            ['魏', '蜀', '吴', '南唐', '吴越', '前蜀', '后蜀', '南汉', '楚', '闽', '荆南', '北汉'].includes(
-              polity
-            ))
-        ) {
+            fallbackPolities.includes(polity));
+        if (canFallbackToNearestRegion) {
+          // Only bridge coastal/border slivers (~55 km) within the same polity.
+          const MAX_FALLBACK_D2 = 0.55 * 0.55;
           let bestReg = null;
-          let bestD2 = Infinity;
+          let bestD2 = MAX_FALLBACK_D2;
           for (const reg of snap.regions) {
+            const regAnchor = this._shapeAnchorOrCentroid(reg);
+            const regPol = this._polityAt(regAnchor[0], regAnchor[1], snap);
+            if (regPol && regPol.title !== polity) continue;
             const d2 = this._minVertexDistSq(lng, lat, reg.shape);
             if (d2 < bestD2) {
               bestD2 = d2;
@@ -1040,21 +1123,49 @@
         this.activeTrace &&
         Math.hypot(this.activeTrace[0] - lng, this.activeTrace[1] - lat) < 0.01;
       if (customLabel !== null) {
-        this.activeTraceLabel = String(customLabel).trim();
+        const nextLabel = String(customLabel).trim();
+        const sameLabel = isSamePlace && nextLabel === this.activeTraceLabel;
+        this.activeTraceLabel = nextLabel;
+        if (opts && opts.labelEn) {
+          this.activeTraceLabelEn = String(opts.labelEn).trim();
+        } else if (!sameLabel) {
+          this.activeTraceLabelEn = '';
+        }
       } else if (!isSamePlace) {
         this.activeTraceLabel = '';
+        this.activeTraceLabelEn = '';
+      } else if (opts && opts.labelEn) {
+        this.activeTraceLabelEn = String(opts.labelEn).trim();
       }
-      if (!this._fullSnapshotsLoaded) {
+      const makeReloadOpts = () => {
+        const reloadOpts = { ...opts, fromYearSync: true, preserveScroll: true };
+        delete reloadOpts.eventsOnly;
+        if (this.activeTraceLabelEn) reloadOpts.labelEn = this.activeTraceLabelEn;
+        return reloadOpts;
+      };
+      if (!this._fullSnapshotsLoaded && !(opts && opts._skipSnapReload)) {
         this._ensureFullSnapshots().then(() => {
-          if (this.activeTrace && Math.hypot(this.activeTrace[0] - lng, this.activeTrace[1] - lat) < 0.01) {
-            this.openGenealogyAt(lng, lat, this.activeTraceLabel, opts);
+          if (
+            this.activeTrace &&
+            Math.hypot(this.activeTrace[0] - lng, this.activeTrace[1] - lat) < 0.01
+          ) {
+            this.openGenealogyAt(lng, lat, this.activeTraceLabel, {
+              ...makeReloadOpts(),
+              _skipSnapReload: true,
+            });
           }
         });
       }
-      if (!this._isLoreDetailLoaded()) {
+      if (!this._isLoreDetailLoaded() && !(opts && opts._skipLoreReload)) {
         this._ensureLoreDetail().then(() => {
-          if (this.activeTrace && Math.hypot(this.activeTrace[0] - lng, this.activeTrace[1] - lat) < 0.01) {
-            this.openGenealogyAt(lng, lat, this.activeTraceLabel, opts);
+          if (
+            this.activeTrace &&
+            Math.hypot(this.activeTrace[0] - lng, this.activeTrace[1] - lat) < 0.01
+          ) {
+            this.openGenealogyAt(lng, lat, this.activeTraceLabel, {
+              ...makeReloadOpts(),
+              _skipLoreReload: true,
+            });
           }
         });
       }
@@ -1066,6 +1177,9 @@
       this._dismissTraceOnboarding();
       if (!fromYearSync && this.challenge) {
         this.stopChallenge(true);
+        if (this._paneAutoCollapsed && typeof this._syncImmersivePaneState === 'function') {
+          this._syncImmersivePaneState();
+        }
       }
       if (typeof this._clearActivePerson === 'function') this._clearActivePerson();
       if (this.hoverTip) {
@@ -1106,7 +1220,11 @@
             { class: 'trace-pin-label', x: '0', y: '22', 'text-anchor': 'middle' },
             g
           );
-          lbl.textContent = this._mapText(this.trTerm(this.activeTraceLabel));
+          const pinLabelText =
+            this.locale === 'en' && this.activeTraceLabelEn
+              ? this.activeTraceLabelEn
+              : this.trTerm(this.activeTraceLabel);
+          lbl.textContent = this._mapText(pinLabelText);
         }
       }
       this._invalidateTypographyLayout();
@@ -1162,7 +1280,7 @@
           : '';
       const traceLblText = this.activeTraceLabel
         ? this.locale === 'en'
-          ? this.trTerm(this.activeTraceLabel)
+          ? this.activeTraceLabelEn || this.trTerm(this.activeTraceLabel)
           : this.activeTraceLabel
         : '';
       if (traceLblText && traceLblText !== titleMain) {
@@ -1177,7 +1295,8 @@
           if (
             identityModern &&
             identityModern !== this.activeTraceLabel &&
-            identityModern !== modernTitle
+            identityModern !== modernTitle &&
+            (this.locale === 'en' || !traceLblText.includes(identityModern))
           ) {
             const modCityStr =
               this.locale === 'en'
@@ -1338,7 +1457,11 @@
           if (retBtn && retP) {
             retBtn.addEventListener('click', (e) => {
               e.stopPropagation();
-              this._openPerson(retP.profile, retP.eventIdx);
+              this._openPerson(retP.profile, {
+                idx: retP.eventIdx,
+                returnStory: retP.returnStory || null,
+                returnMilestone: retP.returnMilestone || null,
+              });
             });
           }
           const filterBtn = subEl.querySelector('.gen-ev-toggle');
@@ -1390,10 +1513,30 @@
           } = r;
           const li = document.createElement('li');
           if (isCurDyn) li.classList.add('is-current');
+          const showPolityYear = Boolean(
+            polityHit && d && d.title && !d.title.endsWith(polityHit) && Number.isFinite(r.targetYear)
+          );
+          const formatPolityWithYear = (polTitle) => {
+            const polText = this.trTerm(polTitle);
+            if (!showPolityYear) return polText;
+            const yrNum = Math.round(r.targetYear);
+            const yrStr =
+              this.locale === 'en'
+                ? this.formatYear(yrNum)
+                : `${yrNum <= 0 ? '前' + (-yrNum || 1) : yrNum}年`;
+            if (this.locale === 'en') {
+              return polText.endsWith(')')
+                ? `${polText.slice(0, -1)}, ${yrStr})`
+                : `${polText} (${yrStr})`;
+            }
+            return polText.endsWith('）')
+              ? `${polText.slice(0, -1)} · ${yrStr}）`
+              : `${polText}（${yrStr}）`;
+          };
           const mainStr = adminHits.length
             ? adminHits.join(' · ')
             : polityHit
-              ? this.trTerm(polityHit)
+              ? formatPolityWithYear(polityHit)
               : coastalFallback
                 ? this.uiStr('coastal_unaccreted', '（古海岸线外 / 滨海）')
                 : this.uiStr('beyond_recorded', '（域外 / 未设郡县）');
@@ -1409,7 +1552,7 @@
 
           const subParts = [];
           if (adminHits.length && polityHit) {
-            subParts.push(`${this.uiStr('belongs_to', '属 ')}${this.trTerm(polityHit)}`);
+            subParts.push(`${this.uiStr('belongs_to', '属 ')}${formatPolityWithYear(polityHit)}`);
           } else if (coastalFallback) {
             const shoreParts = [];
             if (coastalFallback.shorePolity) {
@@ -1557,6 +1700,382 @@
 
       renderSubAndList();
       if (this.activeMilestone) this._positionMilestoneBalloon();
+    }
+
+    // ---------------- Corridor Focus & On-Demand Stop Nodes ----------------
+    _corridorGroupLabel(groupKey, isEn = this.locale === 'en') {
+      if (groupKey === 'silk_land') return isEn ? 'Land Silk Road' : '陆上丝绸之路';
+      if (groupKey === 'silk_sea') return isEn ? 'Maritime Silk Road' : '海上丝绸之路';
+      if (groupKey === 'wall') return isEn ? 'Great Wall' : '长城';
+      if (groupKey === 'canal') return isEn ? 'Grand Canal' : '大运河';
+      if (groupKey === 'zhidao') return isEn ? 'Qin Direct Road' : '秦直道';
+      return groupKey;
+    }
+
+    focusCorridorGroup(groupKey, { fitView = false } = {}) {
+      if (!groupKey) return false;
+      const chk = this._id('chk-corridors');
+      if (chk && !chk.checked) {
+        chk.checked = true;
+        if (this.grpCorridors) this.grpCorridors.classList.remove('is-hidden');
+        if (this.svg) this.svg.classList.remove('is-corridors-hidden');
+      }
+      const matched = this._activeCorridorsInYear().filter(
+        (c) => this._corridorGroupOf(c) === groupKey
+      );
+      if (!matched.length) return false;
+      if (
+        (this.activePerson || this.activeTrace) &&
+        typeof this.closeGenealogyCard === 'function'
+      ) {
+        this.closeGenealogyCard({ skipMilestoneRestore: true });
+      }
+      if (this.activeCustomRoute && typeof this.clearCustomRoute === 'function') {
+        this.clearCustomRoute();
+      }
+      if (this.activePolity) this.closePolity();
+      if (this.eraFocus) this.clearEraFocus();
+      if (typeof this.closeMilestoneBalloon === 'function') this.closeMilestoneBalloon();
+      if (this.hoverTip) {
+        this.hoverTip.classList.add('is-hidden');
+        this.hoverTip.classList.remove('is-interactive');
+      }
+
+      this.activeCorridorFocus = { group: groupKey, kind: matched[0].kind };
+      this._hoverCorridorFocus = null;
+      this._syncCorridorFocusDom();
+      if (fitView === 'auto') {
+        const cam = this.camera;
+        const pad = 24;
+        let outOfView = !cam || !Number.isFinite(cam.x);
+        if (!outOfView) {
+          for (const corr of matched) {
+            for (const seg of corr.segments || []) {
+              for (const pt of seg || []) {
+                const [sx, sy] = this.projector.toScreen(pt[0], pt[1]);
+                if (
+                  sx < cam.x + pad ||
+                  sx > cam.x + cam.w - pad ||
+                  sy < cam.y + pad ||
+                  sy > cam.y + cam.h - pad
+                ) {
+                  outOfView = true;
+                  break;
+                }
+              }
+              if (outOfView) break;
+            }
+            if (outOfView) break;
+          }
+        }
+        if (outOfView) this._fitCorridorGroupCamera(matched);
+      } else if (fitView) {
+        this._fitCorridorGroupCamera(matched);
+      }
+      if (this.lastRenderedSnap) this._renderLegendBox(this.lastRenderedSnap);
+      return true;
+    }
+
+    toggleCorridorFocus(groupKey, opts = {}) {
+      if (this.activeCorridorFocus && this.activeCorridorFocus.group === groupKey) {
+        this.clearCorridorFocus();
+        return false;
+      }
+      return this.focusCorridorGroup(groupKey, opts);
+    }
+
+    clearCorridorFocus({ renderLegend = true } = {}) {
+      const hadFocus = Boolean(this.activeCorridorFocus || this._hoverCorridorFocus);
+      this.activeCorridorFocus = null;
+      this._hoverCorridorFocus = null;
+      if (this.hoverTip) {
+        this.hoverTip.classList.add('is-hidden');
+        this.hoverTip.classList.remove('is-interactive');
+      }
+      if (this.svg) this.svg.classList.remove('has-corridor-focus');
+      if (this.grpCorridors) {
+        this.grpCorridors.classList.remove('has-corridor-focus');
+        this.grpCorridors
+          .querySelectorAll('.is-focused')
+          .forEach((el) => el.classList.remove('is-focused'));
+      }
+      if (this.grpCorridorNodes) this.grpCorridorNodes.innerHTML = '';
+      if (hadFocus) {
+        this._typoDirty = true;
+        this._rescaleSvgTypography();
+        if (renderLegend && this.lastRenderedSnap) {
+          this._renderLegendBox(this.lastRenderedSnap);
+        }
+      }
+    }
+
+    _renderCorridorFocusNodes(groupKey) {
+      if (!this.grpCorridorNodes) return;
+      this.grpCorridorNodes.innerHTML = '';
+      const active = this._activeCorridorsInYear()
+        .filter((c) => this._corridorGroupOf(c) === groupKey)
+        .sort((a, b) => {
+          const spanLen = (c) => (Array.isArray(c.span) ? c.span[1] - c.span[0] : Infinity);
+          return spanLen(a) - spanLen(b);
+        });
+      const lazyNodeMap =
+        typeof window !== 'undefined' &&
+        window.ATLAS_LORE_DATA &&
+        window.ATLAS_LORE_DATA.CORRIDOR_NODES
+          ? window.ATLAS_LORE_DATA.CORRIDOR_NODES
+          : {};
+      const deduped = [];
+      for (const corr of active) {
+        const corrTitle = this.corridorTitle(corr);
+        const corrNodes = corr.nodes || lazyNodeMap[corr.key] || [];
+        for (const node of corrNodes) {
+          if (!node || !Array.isArray(node.coord)) continue;
+          const existing = deduped.find(
+            (d) => Math.hypot(d.coord[0] - node.coord[0], d.coord[1] - node.coord[1]) < 0.15
+          );
+          if (existing) {
+            if (node.role === 'hub' && existing.role !== 'hub') {
+              existing.role = 'hub';
+            }
+            continue;
+          }
+          deduped.push({
+            ...node,
+            kind: corr.kind,
+            corrTitle,
+          });
+        }
+      }
+      if (!deduped.length) {
+        this._typoDirty = true;
+        this._rescaleSvgTypography();
+        return;
+      }
+      deduped.sort((a, b) => (b.role === 'hub' ? 1 : 0) - (a.role === 'hub' ? 1 : 0));
+      const isEn = this.locale === 'en';
+      const nodesGroup = this._svgNode('g', {}, this.grpCorridorNodes);
+      const labelsGroup = this._svgNode('g', {}, this.grpCorridorNodes);
+      for (const node of deduped) {
+        const [sx, sy] = this.projector.toScreen(node.coord[0], node.coord[1]);
+        const sxStr = sx.toFixed(1);
+        const syStr = sy.toFixed(1);
+        const isHub = node.role === 'hub';
+        const displayName = isEn ? node.en || this.trTerm(node.name) : this._mapText(node.name);
+        const g = this._svgNode(
+          'g',
+          {
+            class: `corridor-node ${node.kind}${isHub ? ' is-hub' : ''}`,
+            'data-x': sxStr,
+            'data-y': syStr,
+            'data-lng': node.coord[0],
+            'data-lat': node.coord[1],
+            'data-raw-name': node.name,
+            'data-name': displayName,
+            'data-name-en': node.en || '',
+            'data-modern': node.modern || '',
+            'data-modern-en': node.modernEn || '',
+            'data-corr-title': node.corrTitle || '',
+          },
+          nodesGroup
+        );
+        this._svgNode('circle', { class: 'cn-hit', r: '8.5', cx: '0', cy: '0' }, g);
+        if (isHub) {
+          this._svgNode('circle', { class: 'cn-hub-ring', r: '5.1', cx: '0', cy: '0' }, g);
+        }
+        this._svgNode(
+          'circle',
+          { class: 'cn-dot', r: isHub ? '3.2' : '2.4', cx: '0', cy: '0' },
+          g
+        );
+        const lbl = this._svgNode(
+          'text',
+          {
+            class: `corridor-node-label ${node.kind}${isHub ? ' is-hub' : ''}`,
+            'data-base-x': sxStr,
+            'data-base-y': syStr,
+            'data-x': sxStr,
+            'data-y': syStr,
+            'data-is-hub': isHub ? '1' : '0',
+          },
+          labelsGroup
+        );
+        lbl.textContent = displayName;
+      }
+      this._typoDirty = true;
+      this._rescaleSvgTypography();
+    }
+
+    _fitCorridorGroupCamera(corridors) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const corr of corridors || []) {
+        for (const seg of corr.segments || []) {
+          for (const pt of seg || []) {
+            const [sx, sy] = this.projector.toScreen(pt[0], pt[1]);
+            if (sx < minX) minX = sx;
+            if (sx > maxX) maxX = sx;
+            if (sy < minY) minY = sy;
+            if (sy > maxY) maxY = sy;
+          }
+        }
+      }
+      if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
+      if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+        this._fitMobileBox(minX, minY, maxX, maxY);
+        return;
+      }
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const aspect = this._getViewportAspect() || 0.7;
+      const spanW = Math.max(maxX - minX, (maxY - minY) / aspect) * 1.44;
+      const w = Math.max(220, Math.min(1120, spanW));
+      const h = w * aspect;
+      const maxCamY = Math.max(700 - h + 140, maxY - h * 0.8 + 20);
+      let camX = Math.max(-180, Math.min(1000 - w + 180, cx - w * 0.5));
+      const camY = Math.max(-140, Math.min(maxCamY, cy - h * 0.47));
+      // Keep southern endpoints (e.g. Malacca) clear of the bottom-left #map-key legend box.
+      if ((minX - camX) / w < 0.36 && (maxY - camY) / h > 0.65) {
+        const minClearX = minX - w * 0.39;
+        camX = Math.max(-180, Math.min(camX, minClearX));
+      }
+      this._animateCameraTo({
+        x: camX,
+        y: camY,
+        w,
+        h,
+      });
+    }
+
+    _renderCorridorFocusLegendBar() {
+      if (!this.activeCorridorFocus || !this.mapKey) return;
+      const isEn = this.locale === 'en';
+      const fGroup = this.activeCorridorFocus.group;
+      const focusBar = document.createElement('div');
+      focusBar.className = 'key-corridor-focus-bar';
+      const focusTitle = document.createElement('span');
+      focusTitle.className = 'key-corridor-focus-title';
+      focusTitle.textContent = this._corridorGroupLabel(fGroup, isEn);
+      focusBar.appendChild(focusTitle);
+
+      const addPersonShortcut = (personKey, labelZh, labelEn) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'key-corridor-btn';
+        btn.textContent = isEn ? labelEn : labelZh;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this._openPerson(personKey, -1);
+        });
+        focusBar.appendChild(btn);
+      };
+      if (fGroup === 'silk_land') {
+        addPersonShortcut('zhangqian', '张骞凿空西域', 'Zhang Qian');
+        addPersonShortcut('xuanzang', '玄奘西行求法', 'Xuanzang');
+      } else if (fGroup === 'silk_sea' && this.year >= 1405 && this.year <= 1433) {
+        addPersonShortcut('zhenghe', '郑和', 'Zheng He');
+      }
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'key-corridor-btn is-clear';
+      clearBtn.textContent = isEn ? 'Clear' : '退出聚焦';
+      clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.clearCorridorFocus();
+      });
+      focusBar.appendChild(clearBtn);
+      this.mapKey.appendChild(focusBar);
+    }
+
+    _layoutCorridorFocusNodes({ s, zoomOnly, occupied, overlapArea, applyNodeScale }) {
+      const setAttr = (node, name, val) => {
+        const text = String(val);
+        if (node.getAttribute(name) !== text) node.setAttribute(name, text);
+      };
+      const corrNodeOccupied = [];
+      const corrNodeOverlap = (box) => {
+        let total = 0;
+        for (let i = 0; i < corrNodeOccupied.length; i++) {
+          const b = corrNodeOccupied[i];
+          const ox = Math.min(box.x2, b.x2) - Math.max(box.x1, b.x1);
+          if (ox <= 0) continue;
+          const oy = Math.min(box.y2, b.y2) - Math.max(box.y1, b.y1);
+          if (oy > 0) total += ox * oy;
+        }
+        return total;
+      };
+      this.grpCorridorNodes.querySelectorAll('.corridor-node').forEach((cn) => {
+        const cx = parseFloat(cn.getAttribute('data-x'));
+        const cy = parseFloat(cn.getAttribute('data-y'));
+        if (isNaN(cx) || isNaN(cy)) return;
+        const r = (cn.classList.contains('is-hub') ? 4.6 : 3.4) * s;
+        const box = { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
+        corrNodeOccupied.push(box);
+        occupied.push(box);
+      });
+      const cnOffsets = [
+        [0, -10],
+        [0, 12],
+        [14, 2],
+        [-14, 2],
+        [12, -9],
+        [-12, -9],
+        [12, 11],
+        [-12, 11],
+        [0, -19],
+        [0, 21],
+      ];
+      this.grpCorridorNodes.querySelectorAll('.corridor-node-label').forEach((node) => {
+        const baseX = parseFloat(node.getAttribute('data-base-x') || node.getAttribute('data-x'));
+        const baseY = parseFloat(node.getAttribute('data-base-y') || node.getAttribute('data-y'));
+        if (isNaN(baseX) || isNaN(baseY)) return;
+        const hw = (this._estimateLocalTextWidth(node.textContent, 9.2, 0.5) * 0.5 + 3.2) * s;
+        const hh = 5.6 * s;
+        if (zoomOnly && node.dataset.placed === '1') {
+          const cx = parseFloat(node.getAttribute('data-x'));
+          const cy = parseFloat(node.getAttribute('data-y'));
+          if (!node.classList.contains('is-crowded-hidden')) {
+            applyNodeScale(node, cx.toFixed(1), cy.toFixed(1));
+            occupied.push({ x1: cx - hw, y1: cy - hh, x2: cx + hw, y2: cy + hh });
+          }
+          return;
+        }
+        let best = null;
+        let bestScore = Infinity;
+        for (let i = 0; i < cnOffsets.length; i++) {
+          const [ox, oy] = cnOffsets[i];
+          const cx = baseX + ox * s;
+          const cy = baseY + oy * s;
+          const candBox = { x1: cx - hw, y1: cy - hh, x2: cx + hw, y2: cy + hh };
+          const nodeOv = corrNodeOverlap(candBox);
+          const candArea = (candBox.x2 - candBox.x1) * (candBox.y2 - candBox.y1);
+          if (nodeOv > candArea * 0.04) continue;
+          const bgOv = overlapArea(candBox) + i * 0.8 * s * s;
+          if (bgOv < bestScore) {
+            bestScore = bgOv;
+            best = { cx, cy, candBox };
+            if (bgOv <= candArea * 0.04) break;
+          }
+        }
+        node.dataset.placed = '1';
+        if (best) {
+          const cxStr = best.cx.toFixed(1);
+          const cyStr = best.cy.toFixed(1);
+          setAttr(node, 'data-x', cxStr);
+          setAttr(node, 'data-y', cyStr);
+          applyNodeScale(node, cxStr, cyStr);
+          node.classList.remove('is-crowded-hidden');
+          corrNodeOccupied.push(best.candBox);
+          occupied.push(best.candBox);
+        } else {
+          const bxStr = baseX.toFixed(1);
+          const byStr = baseY.toFixed(1);
+          setAttr(node, 'data-x', bxStr);
+          setAttr(node, 'data-y', byStr);
+          node.classList.add('is-crowded-hidden');
+        }
+      });
     }
   }
 

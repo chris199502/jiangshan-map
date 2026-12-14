@@ -132,6 +132,7 @@
     "s_beisong_b1",
     "s_nansong_a0",
     "s_nansong_1127",
+    "s_nansong_1130",
     "s_wudai_c2",
     "s_wudai_e2",
     "s_dongjin_a0",
@@ -169,6 +170,7 @@
     "s_donghan_d1",
     "s_donghan_d2",
     "s_donghan_198",
+    "s_donghan_200",
     "s_donghan_e0",
     "s_zhanguo_b0",
     "s_donghan_b0",
@@ -189,6 +191,7 @@
     "s_tang_d2",
     "s_nanbei_d3",
     "s_sui_a2",
+    "s_zhanguo_a1",
     "s_zhanguo_a2",
     "s_zhanguo_b1",
     "s_zhanguo_b2",
@@ -211,6 +214,7 @@
     "s_dongjin_351",
     "s_dongjin_384",
     "s_dongjin_385",
+    "s_dongjin_394",
     "s_dongjin_397",
     "s_dongjin_399",
     "s_dongjin_404",
@@ -228,6 +232,8 @@
     "s_wudai_955",
     "s_roc_1938",
     "s_nansong_e0",
-    "s_nansong_f"
+    "s_nansong_f",
+    "s_xihan_d2",
+    "s_donghan_a0"
   ]
 }

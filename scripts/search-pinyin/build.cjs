@@ -182,6 +182,7 @@ customPinyin({
   钦定藏内善后章程: 'qīn dìng zàng nèi shàn hòu zhāng chéng',
   青藏铁路: 'qīng zàng tiě lù',
   // Use dū in capital names, titles, and phrases about establishing a capital.
+  幽都府: 'yōu dū fǔ',
   楚都郢: 'chǔ dū yǐng',
   燕都蓟城: 'yān dū jì chéng',
   南燕都广固: 'nán yān dū guǎng gù',
@@ -208,7 +209,7 @@ customPinyin({
   都东冶: 'dū dōng yě',
   后周皆都于此: 'hòu zhōu jiē dū yú cǐ',
   最南端都会: 'zuì nán duān dū huì',
-  攀登天都: 'pān dēng tiān dū',
+  天都峰: 'tiān dū fēng',
   都点检: 'dū diǎn jiǎn',
   都司: 'dū sī',
   行都司: 'xíng dū sī',

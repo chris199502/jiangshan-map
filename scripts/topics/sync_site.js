@@ -18,11 +18,16 @@ function computeSitemapXml(
   const existingXml = sourceXml !== null ? sourceXml : fs.readFileSync(sitemapPath, 'utf8');
   const eol = existingXml.includes('\r\n') ? '\r\n' : '\n';
 
-  // Remove any previously injected /topics/ URLs so this helper is idempotent
-  const cleanedXml = existingXml.replace(
-    /\s*<url>\s*<loc>https:\/\/deanchen\.me\/jiangshan-map\/topics\/[^<]*<\/loc>[\s\S]*?<\/url>/g,
-    ''
-  );
+  // Remove SPA query-param duplicates (?year=, ?person=, ?journey=) and previously injected /topics/ URLs so this helper is idempotent
+  const cleanedXml = existingXml
+    .replace(
+      /\s*<url>\s*<loc>https:\/\/deanchen\.me\/jiangshan-map\/\?(?:year|person|journey)=[^<]*<\/loc>[\s\S]*?<\/url>/g,
+      ''
+    )
+    .replace(
+      /\s*<url>\s*<loc>https:\/\/deanchen\.me\/jiangshan-map\/topics\/[^<]*<\/loc>[\s\S]*?<\/url>/g,
+      ''
+    );
 
   const topicUrls = [
     { loc: `${BASE_URL}/topics/index.html`, priority: '0.95' },
@@ -64,20 +69,6 @@ function computeCalligraphySubsetText(dynasties, enLocale) {
     ...dynasties.map((d) => (enLocale.dynasties[d.key] && enLocale.dynasties[d.key].name) || ''),
   ];
   return Array.from(new Set(sources.join(''))).sort().join('');
-}
-
-function computeLlmsTxt(dynasties, snapshots, loreData) {
-  const llmsPath = path.join(ROOT, 'llms.txt');
-  if (!fs.existsSync(llmsPath)) return null;
-  const histSnapCount = Object.keys(snapshots).filter((k) => k !== 'neighbors').length;
-  const totalMilestones = dynasties.reduce((sum, d) => sum + (d.milestones || []).length, 0);
-  const totalLandmarks = (loreData.PLACE_LANDMARK_EVENTS || []).length;
-  const llmsSrc = fs.readFileSync(llmsPath, 'utf8');
-  const updatedLlms = llmsSrc.replace(
-    /共 \d+ 个历史时期、\d+ 幅多阶段疆域与州郡政区快照、\d+ 条编年大事、\d+ 处城池地标/,
-    `共 ${dynasties.length} 个历史时期、${histSnapCount} 幅多阶段疆域与州郡政区快照、${totalMilestones} 条编年大事、${totalLandmarks} 处城池地标`
-  );
-  return { path: llmsPath, content: updatedLlms };
 }
 
 function computeIndexHtml(
@@ -127,14 +118,7 @@ function computeIndexHtml(
     `<ul id="milestone-list">\n${milestoneItemsHtml}\n          </ul>`
   );
 
-  // 3. Synchronize live dataset counts in FAQ JSON-LD & ItemList directory in JSON-LD
-  const histSnapCount = Object.keys(snapshots).filter((k) => k !== 'neighbors').length;
-  const totalMilestones = dynasties.reduce((sum, d) => sum + (d.milestones || []).length, 0);
-  const totalLandmarks = (loreData.PLACE_LANDMARK_EVENTS || []).length;
-  html = html.replace(
-    /共\d+个历史时期、\d+幅多阶段疆域与州郡政区快照、\d+条编年大事、\d+处城池地标/,
-    `共${dynasties.length}个历史时期、${histSnapCount}幅多阶段疆域与州郡政区快照、${totalMilestones}条编年大事、${totalLandmarks}处城池地标`
-  );
+  // 3. Synchronize ItemList directory in JSON-LD
   const ldMatch = html.match(/(<script type="application\/ld\+json">\r?\n)([\s\S]*?)(\r?\n\s*<\/script>)/);
   if (ldMatch) {
     const ldObj = JSON.parse(ldMatch[2]);
@@ -231,29 +215,6 @@ function computeIndexHtml(
     `          <li><a href="${BASE_URL}/topics/places.html"><strong>江山时序历代地区志与雄关总录（${placeMeta.length}篇核心名城沿革图志）</strong></a></li>`,
     `          <li><a href="${BASE_URL}/topics/about.html"><strong>关于江山时序 · 交互玩法指南、快捷操作、数据来源与授权声明</strong></a></li>`,
     `          <li><a href="${BASE_URL}/topics/about-en.html"><strong>About Jiangshan Atlas · Interactive Guide, Controls &amp; Data Notices</strong></a></li>`,
-    ...storyMeta.map(
-      (s) =>
-        `          <li><a href="${s.url}"><strong>${escHtml(s.titleZh)}双阵营始末沙盘图志（静态专题页）</strong></a></li>`
-    ),
-    ...featuredMeta.map(
-      (f) => `          <li><a href="${f.url}"><strong>${escHtml(f.titleZh)}（静态图文考据专题）</strong></a></li>`
-    ),
-    ...dynMeta.map(
-      (d) =>
-        `          <li><a href="${d.url}"><strong>${escHtml(d.titleZh)}疆域政区与古今地名表（静态专题页）</strong></a></li>`
-    ),
-    ...journeyMeta.map(
-      (j) =>
-        `          <li><a href="${j.url}"><strong>${escHtml(j.titleZh)}生平行迹与诗词路线图志（静态专题页）</strong></a></li>`
-    ),
-    ...placeMeta.map(
-      (pl) =>
-        `          <li><a href="${pl.url}"><strong>${escHtml(pl.titleZh)}十八朝政区沿革与历代史事地区志（静态专题页）</strong></a></li>`
-    ),
-    ...personMeta.map(
-      (p) =>
-        `          <li><a href="${p.url}"><strong>${escHtml(p.titleZh)}时空轨迹与生平史事图志（静态专题页）</strong></a></li>`
-    ),
   ].join('\n');
 
   const sectionFive = `      <section id="seo-static-topics-section">
@@ -275,6 +236,5 @@ ${allItems}
 
 module.exports = {
   computeSitemapXml,
-  computeLlmsTxt,
   computeIndexHtml,
 };
