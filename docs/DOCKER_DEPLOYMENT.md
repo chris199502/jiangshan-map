@@ -1,6 +1,6 @@
 # 通过现有 Caddy 直接部署
 
-站点地址：`https://history.sensor.dpdns.org`；服务器：`95.181.188.86`；项目目录：`/opt/project/jiangshan-map`。
+站点地址：`https://history.sensor.dpdns.org`；服务器：`95.181.188.86`；项目目录：`/srv/jiangshan-map`。
 
 这是纯静态网页，无需 npm 安装或构建。现有共享 Caddy 容器直接读取网页文件，负责 HTTPS、压缩和证书续期。已移除独立 Nginx 容器、`nginx:stable-alpine` 镜像、旧项目 Compose 文件和 `deploy/nginx.conf`；不再使用本机端口 `18766`。
 
@@ -27,7 +27,7 @@ ssh mega
 以下命令在 Linux 服务器执行。先确认项目已经克隆到上述路径、工作区干净，且 `/srv/caddy/compose.yaml` 是现有共享 Caddy 的配置：
 
 ```sh
-cd /opt/project/jiangshan-map
+cd /srv/jiangshan-map
 git status --short
 git pull --ff-only origin main
 test -f index.html
@@ -90,7 +90,7 @@ curl -I https://history.sensor.dpdns.org/deploy/caddy-mount.yaml
 先按 [FORK_MAINTENANCE.md](FORK_MAINTENANCE.md) 手动合并上游、保留 DIY 功能并完成相应测试。部署已提交的代码：
 
 ```sh
-cd /opt/project/jiangshan-map
+cd /srv/jiangshan-map
 git status --short
 git pull --ff-only origin main
 curl -I https://history.sensor.dpdns.org/

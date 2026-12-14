@@ -3,7 +3,7 @@ services:
   caddy:
     volumes:
       - type: bind
-        source: /opt/project/jiangshan-map
+        source: /srv/jiangshan-map
         target: /srv/jiangshan-map
         read_only: true
         bind:
